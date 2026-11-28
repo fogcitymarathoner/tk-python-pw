@@ -23,6 +23,7 @@ import {
   shouldIgnorePointerDown,
 } from "./lib/filterLogic";
 import { EmlTesterModal } from "./components/EmlTesterModal";
+import { SortModal } from "./components/SortModal";
 import "./App.css";
 
 function getNormalizedXml(headers: string, entries: FilterEntry[], footer: string): string {
@@ -88,6 +89,9 @@ export default function App() {
   const [viewMode, setViewMode] = useState<"edit" | "sort">("edit");
   const [showEmlTester, setShowEmlTester] = useState<boolean>(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
+  const [editSnapshot, setEditSnapshot] = useState<FilterEntry | null>(null);
+  const [isSortModalOpen, setIsSortModalOpen] = useState<boolean>(false);
+  const [sortModalInitialIdx, setSortModalInitialIdx] = useState<number | null>(null);
   const [isTauriApp, setIsTauriApp] = useState(true);
 
   const [status, setStatus] = useState<"loading" | "loaded" | "modified" | "saved" | "error">(() => {
@@ -335,12 +339,14 @@ export default function App() {
     };
   }, []);
 
-  // Listen for Escape key to close edit modal or EML tester modal
+  // Listen for Escape key to close sort modal, edit modal, or EML tester modal
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (isEditModalOpen) {
-          setIsEditModalOpen(false);
+        if (isSortModalOpen) {
+          setIsSortModalOpen(false);
+        } else if (isEditModalOpen) {
+          handleCancelEdit();
         } else if (showEmlTester) {
           setShowEmlTester(false);
         }
@@ -350,7 +356,56 @@ export default function App() {
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isEditModalOpen, showEmlTester]);
+  }, [isSortModalOpen, isEditModalOpen, showEmlTester, selectedIdx, editSnapshot, entries]);
+
+  const handleCancelEdit = () => {
+    if (selectedIdx !== null && editSnapshot) {
+      const updated = [...entries];
+      updated[selectedIdx] = editSnapshot;
+      setEntries(updated);
+    }
+    setIsEditModalOpen(false);
+    setEditSnapshot(null);
+  };
+
+  const handleDoneEdit = () => {
+    setIsEditModalOpen(false);
+    setEditSnapshot(null);
+  };
+
+  const openEditModal = (idx: number) => {
+    setSelectedIdx(idx);
+    if (entries[idx]) {
+      setEditSnapshot({
+        ...entries[idx],
+        properties: { ...entries[idx].properties },
+      });
+    }
+    setIsEditModalOpen(true);
+  };
+
+  useEffect(() => {
+    if (isEditModalOpen && selectedIdx !== null && entries[selectedIdx] && !editSnapshot) {
+      setEditSnapshot({
+        ...entries[selectedIdx],
+        properties: { ...entries[selectedIdx].properties },
+      });
+    }
+  }, [isEditModalOpen, selectedIdx, entries, editSnapshot]);
+
+  const openSortModal = (idx: number) => {
+    setSortModalInitialIdx(idx);
+    setIsSortModalOpen(true);
+  };
+
+  const handleSortModalReorder = (newEntries: FilterEntry[], newSelectedIdx?: number | null) => {
+    setEntries(newEntries);
+    if (newSelectedIdx !== undefined && newSelectedIdx !== null) {
+      setSelectedIdx(newSelectedIdx);
+    }
+    setStatus("modified");
+    setStatusMsg("Unsaved changes present");
+  };
 
   // Save the modified filters XML file
   const handleSave = async () => {
@@ -677,6 +732,10 @@ export default function App() {
     const newEntry = createEmptyFilter();
     setEntries(insertFilterAt(entries, newEntry, targetIdx));
     setSelectedIdx(targetIdx);
+    setEditSnapshot({
+      ...newEntry,
+      properties: { ...newEntry.properties },
+    });
     setIsEditModalOpen(true);
     if (searchTerm) {
       setSearchTerm("");
@@ -694,6 +753,10 @@ export default function App() {
     const result = duplicateFilterAt(entries, idx);
     setEntries(result.entries);
     setSelectedIdx(result.selectedIdx);
+    setEditSnapshot({
+      ...result.entries[result.selectedIdx],
+      properties: { ...result.entries[result.selectedIdx].properties },
+    });
     setIsEditModalOpen(true);
     setStatus("modified");
     setStatusMsg("Unsaved changes present");
@@ -826,8 +889,15 @@ export default function App() {
         </div>
         <div className="header-actions">
           {/* Always allow opening a file */}
-          <button className="btn" onClick={handleOpenFile}>
-            📂 Open File...
+          <button
+            className="btn"
+            onClick={handleOpenFile}
+            title="Open XML file"
+            aria-label="Open File..."
+          >
+            <span className="btn-icon">📂</span>
+            <span className="btn-label-full">Open File...</span>
+            <span className="btn-label-compact">Open</span>
           </button>
           
           <input 
@@ -846,44 +916,75 @@ export default function App() {
                   className={`toggle-btn ${viewMode === "edit" ? "active" : ""}`}
                   onClick={() => setViewMode("edit")}
                   title="2-Column Mode: Edit details and sort"
+                  aria-label="Edit Details"
                 >
-                  📝 Edit Details
+                  <span className="btn-icon">📝</span>
+                  <span className="btn-label-full">Edit Details</span>
+                  <span className="btn-label-compact">Edit</span>
                 </button>
                 <button
                   className={`toggle-btn ${viewMode === "sort" ? "active" : ""}`}
                   onClick={() => setViewMode("sort")}
                   title="1-Column Mode: Read-only compact sorter"
+                  aria-label="Compact Sort"
                 >
-                  ↕️ Compact Sort
+                  <span className="btn-icon">↕️</span>
+                  <span className="btn-label-full">Compact Sort</span>
+                  <span className="btn-label-compact">Sort</span>
                 </button>
               </div>
 
-              <button className="btn" onClick={handleGenerateReport}>
-                📋 Copy Report
+              <button
+                className="btn"
+                onClick={handleGenerateReport}
+                title="Generate and copy text summary report"
+                aria-label="Copy Report"
+              >
+                <span className="btn-icon">📋</span>
+                <span className="btn-label-full">Copy Report</span>
+                <span className="btn-label-compact">Report</span>
               </button>
               <button
                 className="btn"
                 onClick={() => setShowEmlTester(true)}
                 title="Test an .eml email file against your filters"
+                aria-label="Test Email..."
               >
-                🧪 Test Email...
+                <span className="btn-icon">🧪</span>
+                <span className="btn-label-full">Test Email...</span>
+                <span className="btn-label-compact">Test</span>
               </button>
-              <button className="btn btn-accent" onClick={handleAddFilter}>
-                ➕ Add New Filter
+              <button
+                className="btn btn-accent"
+                onClick={handleAddFilter}
+                title="Add a new blank filter"
+                aria-label="Add New Filter"
+              >
+                <span className="btn-icon">➕</span>
+                <span className="btn-label-full">Add New Filter</span>
+                <span className="btn-label-compact">Add</span>
               </button>
               <button
                 className="btn btn-accent"
                 onClick={handleSaveAs}
                 disabled={!hasChanges || status === "loading"}
+                title="Save filters to a new XML file"
+                aria-label="Save As..."
               >
-                💾 Save As...
+                <span className="btn-icon">💾</span>
+                <span className="btn-label-full">Save As...</span>
+                <span className="btn-label-compact">Save As</span>
               </button>
               <button
                 className="btn btn-primary"
                 onClick={handleSave}
                 disabled={!hasChanges || status === "loading"}
+                title="Save changes to active XML file"
+                aria-label="Save Changes"
               >
-                💾 Save Changes
+                <span className="btn-icon">💾</span>
+                <span className="btn-label-full">Save Changes</span>
+                <span className="btn-label-compact">Save</span>
               </button>
             </>
           )}
@@ -913,7 +1014,7 @@ export default function App() {
                 <div className="search-container">
                   <input
                     type="text"
-                    placeholder="🔍 Search filters by value (from, to, label, etc.)...."
+                    placeholder="🔍 Search filters (from, to, label)..."
                     className="search-input"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
@@ -949,8 +1050,7 @@ export default function App() {
                       id={`filter-card-${originalIdx}`}
                       className={`entry-card ${isSelected ? "selected" : ""} ${isDragged ? "dragging" : ""}`}
                       onClick={() => {
-                        setSelectedIdx(originalIdx);
-                        setIsEditModalOpen(true);
+                        openEditModal(originalIdx);
                       }}
                       onPointerDown={(e) => handlePointerDown(originalIdx, e)}
                       onPointerUp={handlePointerUp}
@@ -965,7 +1065,22 @@ export default function App() {
                       {viewMode === "sort" ? (
                         /* Compact single-line card (Sorter Mode) */
                         <div className="entry-card-content-row">
-                          <span className="drag-handle" title="Drag to reorder">☰</span>
+                          <button
+                            type="button"
+                            className="drag-handle"
+                            title="Reorder filters (opens full-height sort modal)"
+                            aria-label={`Sort filter #${originalIdx + 1}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openSortModal(originalIdx);
+                            }}
+                            onPointerDown={(e) => {
+                              e.stopPropagation();
+                              openSortModal(originalIdx);
+                            }}
+                          >
+                            ☰
+                          </button>
                           <span className="entry-index">#{originalIdx + 1}</span>
                           
                           {/* Compact inline summary of the filter rule */}
@@ -1024,8 +1139,7 @@ export default function App() {
                               className="icon-btn edit"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setSelectedIdx(originalIdx);
-                                setIsEditModalOpen(true);
+                                openEditModal(originalIdx);
                               }}
                               title="Edit Filter"
                             >
@@ -1068,7 +1182,22 @@ export default function App() {
                         <>
                           <div className="entry-card-header">
                             <span className="entry-card-title">
-                              <span className="drag-handle" title="Drag to reorder">☰</span>
+                              <button
+                                type="button"
+                                className="drag-handle"
+                                title="Reorder filters (opens full-height sort modal)"
+                                aria-label={`Sort filter #${originalIdx + 1}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openSortModal(originalIdx);
+                                }}
+                                onPointerDown={(e) => {
+                                  e.stopPropagation();
+                                  openSortModal(originalIdx);
+                                }}
+                              >
+                                ☰
+                              </button>
                               Filter <span className="entry-index">#{originalIdx + 1}</span>
                             </span>
                             <div className="entry-actions">
@@ -1076,8 +1205,7 @@ export default function App() {
                                 className="icon-btn edit"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setSelectedIdx(originalIdx);
-                                  setIsEditModalOpen(true);
+                                  openEditModal(originalIdx);
                                 }}
                                 title="Edit Filter"
                               >
@@ -1181,7 +1309,7 @@ export default function App() {
       {selectedEntry && isEditModalOpen && (
         <div
           className="modal-backdrop"
-          onClick={() => setIsEditModalOpen(false)}
+          onClick={handleCancelEdit}
           role="dialog"
           aria-modal="true"
         >
@@ -1204,8 +1332,8 @@ export default function App() {
                 </button>
                 <button
                   className="icon-btn close-btn"
-                  onClick={() => setIsEditModalOpen(false)}
-                  title="Close"
+                  onClick={handleCancelEdit}
+                  title="Close and discard changes"
                 >
                   ✕
                 </button>
@@ -1355,7 +1483,20 @@ export default function App() {
             </div>
 
             <div className="modal-footer">
-              <button className="btn btn-primary" onClick={() => setIsEditModalOpen(false)}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={handleCancelEdit}
+                title="Discard all changes and close"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={handleDoneEdit}
+                title="Accept changes and close"
+              >
                 Done
               </button>
             </div>
@@ -1384,6 +1525,16 @@ export default function App() {
           setSelectedIdx(idx);
           setScrollToIdx(idx);
         }}
+      />
+
+      {/* Full-Height Filter Sort Modal */}
+      <SortModal
+        isOpen={isSortModalOpen}
+        onClose={() => setIsSortModalOpen(false)}
+        entries={entries}
+        onReorder={handleSortModalReorder}
+        initialSelectedIdx={sortModalInitialIdx}
+        duplicateFilterIndexes={duplicateFilterIndexes}
       />
 
       {/* Bottom Workspace Status Bar */}

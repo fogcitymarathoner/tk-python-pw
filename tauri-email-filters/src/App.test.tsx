@@ -667,4 +667,98 @@ describe("App editing and file actions", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByText("Filter #2 Configuration")).not.toBeInTheDocument();
   });
+
+  it("opens full-height sort modal popup when drag and drop hamburger is pressed, reorders filters, and closes", async () => {
+    const { user } = await renderTauri();
+
+    // Sort modal is initially closed
+    expect(screen.queryByText("Reorder Filters")).not.toBeInTheDocument();
+
+    // Press drag handle hamburger on filter card 1 in default edit view
+    const hamburger1 = within(filterCard(1)).getByRole("button", { name: /Sort filter #1/i });
+    await user.click(hamburger1);
+
+    // Modal popup sort routine is now open with full vertical space
+    expect(screen.getByText("Reorder Filters")).toBeInTheDocument();
+    const sortModal = document.querySelector(".modal-container.sort-modal");
+    expect(sortModal).not.toBeNull();
+    expect(screen.getByText("2 Filters")).toBeInTheDocument();
+
+    // Reorder inside the modal: Move filter #1 down
+    const moveDownBtn = screen.getByLabelText("Move filter #1 down");
+    await user.click(moveDownBtn);
+
+    // Close the sort modal using the Done button
+    const doneBtn = within(sortModal as HTMLElement).getByRole("button", { name: "Done" });
+    await user.click(doneBtn);
+    expect(screen.queryByText("Reorder Filters")).not.toBeInTheDocument();
+
+    // Verify filter order is swapped in the main workspace and marked modified
+    expectStatus("Unsaved changes present");
+    // Filter card 1 should now be bob (Invoice 2026) and card 2 should be alice
+    expect(within(filterCard(1)).getByText("Subj: Invoice 2026")).toBeInTheDocument();
+    expect(within(filterCard(2)).getByText("From: alice@example.com")).toBeInTheDocument();
+
+    // Now switch to Compact Sort view and verify hamburger also opens the sort modal
+    await user.click(screen.getByRole("button", { name: /Compact Sort/ }));
+    const compactHamburger2 = within(filterCard(2)).getByRole("button", { name: /Sort filter #2/i });
+    await user.click(compactHamburger2);
+
+    expect(screen.getByText("Reorder Filters")).toBeInTheDocument();
+
+    // Close using Escape key
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByText("Reorder Filters")).not.toBeInTheDocument();
+  });
+
+  it("abandons unwanted changes when Cancel button is clicked in edit filter form", async () => {
+    const { user } = await renderTauri();
+
+    // Verify initial state: card 1 has alice@example.com and status is loaded
+    expect(within(filterCard(1)).getByText("From: alice@example.com")).toBeInTheDocument();
+    expectStatus("Natively loaded mailFilters.xml");
+
+    // Open edit modal for filter #1
+    await user.click(filterCard(1));
+    expect(screen.getByText("Filter #1 Configuration")).toBeInTheDocument();
+
+    const fromInput = screen.getByPlaceholderText(/Sender address/);
+    const subjectInput = screen.getByPlaceholderText(/Email subject/);
+    expect(fromInput).toHaveValue("alice@example.com");
+
+    // Make unwanted edits
+    await user.clear(fromInput);
+    await user.type(fromInput, "unwanted-bad-address@spam.com");
+    await user.type(subjectInput, "Spam Unwanted Subject");
+    expect(fromInput).toHaveValue("unwanted-bad-address@spam.com");
+    expect(subjectInput).toHaveValue("Spam Unwanted Subject");
+
+    // Click Cancel button in the modal footer
+    const cancelBtn = screen.getByRole("button", { name: "Cancel" });
+    await user.click(cancelBtn);
+
+    // Modal closes
+    expect(screen.queryByText("Filter #1 Configuration")).not.toBeInTheDocument();
+
+    // Original filter state is restored (unwanted changes abandoned)
+    expect(within(filterCard(1)).getByText("From: alice@example.com")).toBeInTheDocument();
+    expect(screen.queryByText("From: unwanted-bad-address@spam.com")).not.toBeInTheDocument();
+    expect(screen.queryByText("Subj: Spam Unwanted Subject")).not.toBeInTheDocument();
+
+    // Status is restored to original (no unsaved changes)
+    expectStatus("Natively loaded mailFilters.xml");
+
+    // Reopen filter #1 to verify form fields are also restored
+    await user.click(filterCard(1));
+    expect(screen.getByPlaceholderText(/Sender address/)).toHaveValue("alice@example.com");
+    expect(screen.getByPlaceholderText(/Email subject/)).toHaveValue("");
+
+    // Test header close button (✕) also discards unwanted changes
+    await user.clear(screen.getByPlaceholderText(/Sender address/));
+    await user.type(screen.getByPlaceholderText(/Sender address/), "another-mistake@example.com");
+    const closeBtn = screen.getByTitle("Close and discard changes");
+    await user.click(closeBtn);
+
+    expect(within(filterCard(1)).getByText("From: alice@example.com")).toBeInTheDocument();
+  });
 });

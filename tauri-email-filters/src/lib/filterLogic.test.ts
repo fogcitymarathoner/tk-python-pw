@@ -14,6 +14,7 @@ import {
   insertFilterAt,
   isEmptyFilter,
   moveFilter,
+  moveFilterToExtreme,
   parseInsertPosition,
   shouldIgnorePointerDown,
 } from "./filterLogic";
@@ -104,6 +105,27 @@ describe("search, property edits, and list mutations", () => {
     expect(moveFilter([alice, bob], 1, "up", 0)?.selectedIdx).toBe(1);
     expect(moveFilter([alice, bob], 0, "down", 0)?.selectedIdx).toBe(1);
     expect(dragReorder([alice, bob], 0, 1).map((e) => e.id)).toEqual([bob.id, alice.id]);
+
+    const charlie = { ...alice, id: "entry-3" };
+    // moveFilterToExtreme tests
+    expect(moveFilterToExtreme([alice, bob, charlie], 0, "top", 0)).toBeNull();
+    expect(moveFilterToExtreme([alice, bob, charlie], 2, "bottom", 2)).toBeNull();
+
+    // Move charlie (idx 2) to top -> [charlie, alice, bob]
+    const toTop = moveFilterToExtreme([alice, bob, charlie], 2, "top", 2);
+    expect(toTop?.entries.map((e) => e.id)).toEqual([charlie.id, alice.id, bob.id]);
+    expect(toTop?.selectedIdx).toBe(0);
+
+    // Selected index was 0 (alice) when charlie moved to top -> alice is now at index 1
+    expect(moveFilterToExtreme([alice, bob, charlie], 2, "top", 0)?.selectedIdx).toBe(1);
+
+    // Move alice (idx 0) to bottom -> [bob, charlie, alice]
+    const toBottom = moveFilterToExtreme([alice, bob, charlie], 0, "bottom", 0);
+    expect(toBottom?.entries.map((e) => e.id)).toEqual([bob.id, charlie.id, alice.id]);
+    expect(toBottom?.selectedIdx).toBe(2);
+
+    // Selected index was 2 (charlie) when alice moved to bottom -> charlie shifted to index 1
+    expect(moveFilterToExtreme([alice, bob, charlie], 0, "bottom", 2)?.selectedIdx).toBe(1);
   });
 
   it("detects empty filters correctly", () => {
@@ -149,6 +171,17 @@ describe("search, property edits, and list mutations", () => {
     const iconInner = document.createElement("span");
     iconWrap.appendChild(iconInner);
     expect(shouldIgnorePointerDown(iconInner)).toBe(true);
+
+    const sortActions = document.createElement("div");
+    sortActions.className = "sort-actions";
+    const sortInner = document.createElement("span");
+    sortActions.appendChild(sortInner);
+    expect(shouldIgnorePointerDown(sortInner)).toBe(true);
+
+    const sortBtn = document.createElement("div");
+    sortBtn.className = "sort-btn";
+    expect(shouldIgnorePointerDown(sortBtn)).toBe(true);
+
     expect(shouldIgnorePointerDown(document.createElement("div"))).toBe(false);
   });
 });

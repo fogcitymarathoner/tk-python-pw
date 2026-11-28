@@ -184,6 +184,30 @@ export function moveFilter(
   return { entries: updated, selectedIdx: nextSelected };
 }
 
+export function moveFilterToExtreme(
+  entries: FilterEntry[],
+  idx: number,
+  direction: "top" | "bottom",
+  selectedIdx: number | null,
+): { entries: FilterEntry[]; selectedIdx: number | null } | null {
+  if (direction === "top" && idx === 0) return null;
+  if (direction === "bottom" && idx === entries.length - 1) return null;
+  const targetIdx = direction === "top" ? 0 : entries.length - 1;
+  const updated = dragReorder(entries, idx, targetIdx);
+
+  let nextSelected = selectedIdx;
+  if (selectedIdx === idx) {
+    nextSelected = targetIdx;
+  } else if (selectedIdx !== null) {
+    if (direction === "top" && selectedIdx < idx) {
+      nextSelected = selectedIdx + 1;
+    } else if (direction === "bottom" && selectedIdx > idx) {
+      nextSelected = selectedIdx - 1;
+    }
+  }
+  return { entries: updated, selectedIdx: nextSelected };
+}
+
 export function dragReorder(
   entries: FilterEntry[],
   fromIdx: number,
@@ -199,6 +223,8 @@ export function shouldIgnorePointerDown(target: HTMLElement): boolean {
   return (
     target.tagName === "BUTTON" ||
     Boolean(target.closest(".entry-actions")) ||
+    Boolean(target.closest(".sort-actions")) ||
+    Boolean(target.closest(".sort-btn")) ||
     target.tagName === "INPUT" ||
     target.tagName === "SELECT" ||
     Boolean(target.closest(".icon-btn"))
