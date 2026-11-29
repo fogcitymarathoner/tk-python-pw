@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { invoke } from "./test/mocks/tauri";
 import { sampleSubscriptions } from "./test/fixtures";
 import { activePanel, openTab, renderApp } from "./test/renderApp";
@@ -122,7 +122,16 @@ describe("Subscriptions tab", () => {
     await user.click(screen.getByText("Lawn"));
     expect(screen.getByDisplayValue("Every two months")).toBeInTheDocument();
     expect(screen.getByDisplayValue("April")).toBeInTheDocument();
-    await user.click(screen.getByText("📋 Edit Subscription").closest(".modal-overlay") as HTMLElement);
+
+    const modal = screen.getByText("📋 Edit Subscription").closest(".modal-content") as HTMLElement;
+    const input = within(modal).getAllByRole("textbox")[0];
+    const overlay = screen.getByText("📋 Edit Subscription").closest(".modal-overlay") as HTMLElement;
+    fireEvent.mouseDown(input);
+    fireEvent.mouseUp(overlay);
+    fireEvent.click(overlay);
+    expect(screen.getByText("📋 Edit Subscription")).toBeInTheDocument();
+
+    await user.click(overlay);
     expect(screen.queryByText("📋 Edit Subscription")).not.toBeInTheDocument();
   });
 

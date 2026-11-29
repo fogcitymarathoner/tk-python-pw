@@ -203,7 +203,15 @@ describe("Expenses tab", () => {
     const modal = screen.getByText("💰 Add Expense").closest(".modal-content") as HTMLElement;
     expect(within(modal).getByDisplayValue("Costco")).toBeInTheDocument();
     expect(within(modal).getByDisplayValue("Food")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("💰 Add Expense").closest(".modal-overlay") as HTMLElement);
+
+    const overlay = screen.getByText("💰 Add Expense").closest(".modal-overlay") as HTMLElement;
+    const input = within(modal).getAllByRole("combobox")[0];
+    fireEvent.mouseDown(input);
+    fireEvent.mouseUp(overlay);
+    fireEvent.click(overlay);
+    expect(screen.getByText("💰 Add Expense")).toBeInTheDocument();
+
+    fireEvent.click(overlay);
     expect(screen.queryByText("💰 Add Expense")).not.toBeInTheDocument();
   });
 

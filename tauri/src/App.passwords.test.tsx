@@ -85,6 +85,21 @@ describe("Passwords tab", () => {
     expect(screen.queryByText("🔑 Add Password")).not.toBeInTheDocument();
   });
 
+  it("does not close the modal when dragging from an input to the overlay", async () => {
+    const { user } = await openPasswords();
+    await user.click(screen.getByRole("button", { name: /Add Password/ }));
+    const modal = screen.getByText("🔑 Add Password").closest(".modal-content") as HTMLElement;
+    const input = within(modal).getAllByRole("textbox")[0];
+    const overlay = modal.closest(".modal-overlay") as HTMLElement;
+
+    // Simulate pressing in the textbox and releasing outside on the overlay
+    fireEvent.mouseDown(input);
+    fireEvent.mouseUp(overlay);
+    fireEvent.click(overlay);
+
+    expect(screen.getByText("🔑 Add Password")).toBeInTheDocument();
+  });
+
   it("edits and deletes a password, including confirm cancel", async () => {
     const { user } = await openPasswords();
     await user.click(screen.getByText("GitHub"));

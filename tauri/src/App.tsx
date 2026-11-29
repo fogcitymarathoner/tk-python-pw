@@ -215,6 +215,28 @@ function App() {
   // Guard to prevent recursive select loops
   const isUpdatingSelection = useRef<boolean>(false);
   const dateInputRef = useRef<HTMLInputElement>(null);
+  const overlayMouseDownTargetRef = useRef<EventTarget | null>(null);
+
+  const handleOverlayMouseDown = (e: ReactMouseEvent<HTMLDivElement>) => {
+    overlayMouseDownTargetRef.current = e.target;
+  };
+
+  const handleOverlayClick = (
+    e: ReactMouseEvent<HTMLDivElement>,
+    closeFn: () => void
+  ) => {
+    if (e.target === e.currentTarget) {
+      if (
+        overlayMouseDownTargetRef.current &&
+        overlayMouseDownTargetRef.current !== e.currentTarget
+      ) {
+        overlayMouseDownTargetRef.current = null;
+        return;
+      }
+      overlayMouseDownTargetRef.current = null;
+      closeFn();
+    }
+  };
 
   // --- Initialization ---
   useEffect(() => {
@@ -1765,7 +1787,11 @@ function App() {
 
       {/* --- Passwords Add/Edit Modal --- */}
       {isPwModalOpen && (
-        <div className="modal-overlay" onClick={closePwModal}>
+        <div
+          className="modal-overlay"
+          onMouseDown={handleOverlayMouseDown}
+          onClick={(e) => handleOverlayClick(e, closePwModal)}
+        >
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <span>{pwModalMode === "add" ? "🔑 Add Password" : "🔑 Edit Password"}</span>
@@ -1867,7 +1893,11 @@ function App() {
 
       {/* --- Expanded calendar day --- */}
       {expandedCalDay !== null && (
-        <div className="modal-overlay" onClick={() => setExpandedCalDay(null)}>
+        <div
+          className="modal-overlay"
+          onMouseDown={handleOverlayMouseDown}
+          onClick={(e) => handleOverlayClick(e, () => setExpandedCalDay(null))}
+        >
           <div className="modal-content calendar-day-modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <span>
@@ -1910,7 +1940,11 @@ function App() {
 
       {/* --- Subscriptions Add/Edit Modal --- */}
       {isSubModalOpen && (
-        <div className="modal-overlay" onClick={closeSubModal}>
+        <div
+          className="modal-overlay"
+          onMouseDown={handleOverlayMouseDown}
+          onClick={(e) => handleOverlayClick(e, closeSubModal)}
+        >
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <span>{subModalMode === "add" ? "📋 Add Subscription" : "📋 Edit Subscription"}</span>
@@ -2027,7 +2061,11 @@ function App() {
 
       {/* --- Expenses Add/Edit Modal --- */}
       {isExpenseModalOpen && (
-        <div className="modal-overlay" onClick={closeExpenseModal}>
+        <div
+          className="modal-overlay"
+          onMouseDown={handleOverlayMouseDown}
+          onClick={(e) => handleOverlayClick(e, closeExpenseModal)}
+        >
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <span>{expenseModalMode === "add" ? "💰 Add Expense" : "💰 Edit Expense"}</span>
