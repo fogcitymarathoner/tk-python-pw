@@ -7,7 +7,7 @@ test("loads the expenses workspace and switches tabs", async ({ page }) => {
   await expect(page.getByRole("button", { name: /Cloud Sync/ })).toBeVisible();
   await expect(page.getByText("$42.50")).toBeVisible();
 
-  await page.getByRole("combobox").selectOption("user-2");
+  await page.getByRole("combobox", { name: /user uid/i }).selectOption("user-2");
   await expect(page.getByText(/Loaded user: user-2|Synced 3 items/)).toBeVisible();
 
   await page.getByRole("button", { name: /Reload/ }).click();

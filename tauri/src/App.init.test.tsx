@@ -12,7 +12,7 @@ describe("App initialization and chrome", () => {
     expect(within(activePanel()).getAllByText(/Costco/).length).toBeGreaterThan(0);
     expect(screen.getByText("Tauri Sync Pro v1.0.0")).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByRole("combobox"), "user-2");
+    await user.selectOptions(screen.getByRole("combobox", { name: /user uid/i }), "user-2");
     await waitFor(() => {
       expect(invoke).toHaveBeenCalledWith("load_passwords", { uid: "user-2" });
     });
@@ -33,7 +33,7 @@ describe("App initialization and chrome", () => {
     await waitFor(() => {
       expect(invoke).toHaveBeenCalledWith("load_passwords", { uid: "user-a" });
     });
-    expect(screen.getByRole("combobox")).toHaveValue("user-a");
+    expect(screen.getByRole("combobox", { name: /user uid/i })).toHaveValue("user-a");
   });
 
   it("enters offline mode when firebase is unavailable", async () => {

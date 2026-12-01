@@ -1200,8 +1200,13 @@ function App() {
     <div className="app-container">
       {/* Top Selection Bar */}
       <div className="top-bar">
-        <label>User UID:</label>
-        <select value={userUid} onChange={(e) => setUserUid(e.target.value)}>
+        <label htmlFor="user-uid-select">User UID:</label>
+        <select
+          id="user-uid-select"
+          aria-label="User UID"
+          value={userUid}
+          onChange={(e) => setUserUid(e.target.value)}
+        >
           {uids.map((uid) => (
             <option key={uid} value={uid}>
               {uid}
