@@ -217,13 +217,23 @@ impl ProcessManager {
         if self.is_rebuilding(id) {
             return Err(format!("{} is rebuilding", app_name(id)));
         }
-        if self.is_running(id) {
-            return Err(format!("{} is already running", app_name(id)));
+        let is_restart = self.is_running(id);
+        if is_restart {
+            if id == AppId::GmailFilter {
+                self.stop(id)?;
+                thread::sleep(Duration::from_millis(200));
+            } else {
+                return Err(format!("{} is already running", app_name(id)));
+            }
         }
 
         let logs = self.log_buffer(id);
         logs.clear();
-        logs.append_stdout(&format!("Starting {}...\n", app_name(id)));
+        if is_restart {
+            logs.append_stdout(&format!("Restarting {}...\n", app_name(id)));
+        } else {
+            logs.append_stdout(&format!("Starting {}...\n", app_name(id)));
+        }
 
         let children = match id {
             AppId::Wiki => vec![spawn_wiki(logs)?],
@@ -974,5 +984,45 @@ mod tests {
             npm_tauri_build_args(),
             ["run", "tauri", "build", "--", "--no-bundle", "--verbose", "--", "--verbose"]
         );
+    }
+
+    #[test]
+    fn start_rejects_rebuilding_app() {
+        let manager = ProcessManager::new();
+        let flag = Arc::new(AtomicBool::new(false));
+        manager.rebuilds.lock().unwrap().insert(
+            AppId::GmailFilter,
+            RebuildHandle {
+                is_done: Arc::clone(&flag),
+            },
+        );
+        let result = manager.start(AppId::GmailFilter);
+        assert_eq!(result, Err("Gmail Filter Editor is rebuilding".to_string()));
+    }
+
+    #[test]
+    fn start_rejects_running_app_unless_gmail_filter() {
+        let manager = ProcessManager::new();
+        #[cfg(windows)]
+        let child = Command::new("powershell")
+            .args(["-NoProfile", "-Command", "Start-Sleep -Seconds 5"])
+            .spawn()
+            .expect("spawn dummy child");
+        #[cfg(not(windows))]
+        let child = Command::new("sleep")
+            .arg("5")
+            .spawn()
+            .expect("spawn dummy child");
+
+        manager
+            .children
+            .lock()
+            .unwrap()
+            .insert(AppId::Wiki, vec![child]);
+
+        let result = manager.start(AppId::Wiki);
+        assert_eq!(result, Err("Wiki is already running".to_string()));
+
+        let _ = manager.stop(AppId::Wiki);
     }
 }

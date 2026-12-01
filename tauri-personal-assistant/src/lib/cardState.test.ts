@@ -41,8 +41,24 @@ describe("statusBadgeState", () => {
 describe("actionButtonState", () => {
   it("disables start while running or rebuilding", () => {
     expect(actionButtonState(app({ running: true })).startDisabled).toBe(true);
+    expect(actionButtonState(app({ running: true })).startText).toBe("Start");
     expect(actionButtonState(app({ rebuilding: true })).startDisabled).toBe(true);
     expect(actionButtonState(app()).startDisabled).toBe(false);
+    expect(actionButtonState(app()).startText).toBe("Start");
+  });
+
+  it("allows Gmail Filter to restart while running", () => {
+    const runningGmail = app({ id: "gmail-filter", running: true });
+    expect(actionButtonState(runningGmail).startDisabled).toBe(false);
+    expect(actionButtonState(runningGmail).startText).toBe("Restart");
+
+    const stoppedGmail = app({ id: "gmail-filter", running: false });
+    expect(actionButtonState(stoppedGmail).startDisabled).toBe(false);
+    expect(actionButtonState(stoppedGmail).startText).toBe("Start");
+
+    const rebuildingGmail = app({ id: "gmail-filter", running: true, rebuilding: true });
+    expect(actionButtonState(rebuildingGmail).startDisabled).toBe(true);
+    expect(actionButtonState(rebuildingGmail).startText).toBe("Restart");
   });
 
   it("only enables stop when the app is running and not rebuilding", () => {

@@ -11,8 +11,10 @@ export function statusBadgeState(app: AppStatus): { text: string; className: str
 }
 
 export function actionButtonState(app: AppStatus) {
+  const isGmailFilter = app.id === "gmail-filter";
   return {
-    startDisabled: app.running || app.rebuilding,
+    startDisabled: isGmailFilter ? app.rebuilding : app.running || app.rebuilding,
+    startText: isGmailFilter && app.running ? "Restart" : "Start",
     stopDisabled: !app.running || app.rebuilding,
     rebuildVisible: app.canRebuild,
     rebuildDisabled: app.rebuilding,

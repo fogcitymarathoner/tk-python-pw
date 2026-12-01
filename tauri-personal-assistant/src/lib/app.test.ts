@@ -19,6 +19,14 @@ const personal: AppStatus = {
   canRebuild: true,
 };
 
+const gmailFilter: AppStatus = {
+  id: "gmail-filter",
+  name: "Gmail Filter Editor",
+  running: false,
+  rebuilding: false,
+  canRebuild: true,
+};
+
 const emptyLogs: AppLogs = { stdout: "", stderr: "" };
 
 function createBackend(initial: AppStatus[] = [wiki, personal]) {
@@ -153,6 +161,10 @@ describe("renderCard and updateCard", () => {
     expect(card.querySelector(".btn-rebuild")).toHaveTextContent("Rebuilding...");
     expect(card.querySelector(".btn-start")).toBeDisabled();
     expect(card.querySelector(".btn-stop")).toBeDisabled();
+
+    updateCard(card, { ...gmailFilter, running: true }, openUrl);
+    expect(card.querySelector(".btn-start")).toHaveTextContent("Restart");
+    expect(card.querySelector(".btn-start")).not.toBeDisabled();
   });
 });
 
@@ -229,6 +241,24 @@ describe("mountApp", () => {
     await waitFor(() => {
       expect(personalCard.querySelector(".status-badge")).toHaveTextContent("Rebuilding");
     });
+  });
+
+  it("allows restarting gmail-filter while running", async () => {
+    const backend = createBackend([wiki, personal, gmailFilter]);
+    await mount(backend);
+    const gmailCard = document.querySelector('[data-app-id="gmail-filter"]') as HTMLElement;
+    const startBtn = gmailCard.querySelector(".btn-start") as HTMLButtonElement;
+
+    expect(startBtn).toHaveTextContent("Start");
+    fireEvent.click(startBtn);
+    await waitFor(() => {
+      expect(gmailCard.querySelector(".status-badge")).toHaveTextContent("Running");
+    });
+    expect(startBtn).toHaveTextContent("Restart");
+    expect(startBtn).not.toBeDisabled();
+
+    fireEvent.click(startBtn);
+    expect(backend.invoke).toHaveBeenCalledWith("start_app", { appId: "gmail-filter" });
   });
 
   it("preserves accordion open state across refreshes", async () => {

@@ -38,6 +38,22 @@ test("starts and stops the wiki and opens its url", async ({ page }) => {
   await expect(wiki.getByText("Opens at http://localhost:8899")).toBeVisible();
 });
 
+test("starts and restarts the gmail filter editor", async ({ page }) => {
+  await gotoApp(page);
+  const filterCard = card(page, "Gmail Filter Editor");
+  await filterCard.getByRole("button", { name: "Start" }).click();
+  await expect(filterCard.getByText("Running")).toBeVisible();
+  await expect(filterCard.getByRole("button", { name: "Restart" })).toBeEnabled();
+
+  await filterCard.getByRole("button", { name: "Restart" }).click();
+  await expect(filterCard.getByText("Running")).toBeVisible();
+  await expect(filterCard.getByRole("button", { name: "Restart" })).toBeEnabled();
+
+  await filterCard.getByRole("button", { name: "Stop" }).click();
+  await expect(filterCard.getByText("Stopped")).toBeVisible();
+  await expect(filterCard.getByRole("button", { name: "Start" })).toBeEnabled();
+});
+
 test("rebuilds an app and shows logs", async ({ page }) => {
   await gotoApp(page);
   const personal = card(page, "Personal Data App");

@@ -96,6 +96,7 @@ export function updateCard(card: HTMLElement, app: AppStatus, openUrl: OpenUrlFn
 
   const buttons = actionButtonState(app);
   startBtn.disabled = buttons.startDisabled;
+  startBtn.textContent = buttons.startText;
   stopBtn.disabled = buttons.stopDisabled;
 
   if (buttons.rebuildVisible) {
