@@ -313,11 +313,13 @@ async fn delete_category(
 async fn add_vendor(
     uid: String,
     name: String,
+    business: Option<bool>,
     db: State<'_, DbState>,
     firebase: State<'_, FirebaseState>,
 ) -> Result<i32, String> {
+    let b = business.unwrap_or(true);
     let remote_id = if firebase.0.is_available() {
-        let data = json!({ "name": name });
+        let data = json!({ "name": name, "business": b });
         match firebase.0.push(&format!("users/{}/vendors", uid), &data).await {
             Ok(key) => Some(key),
             Err(_) => None,
@@ -335,7 +337,7 @@ async fn add_vendor(
             &local_id_str
         }
     };
-    db::upsert_vendor(&conn, Some(remote_id_str), &name, &uid).map_err(|e| e.to_string())
+    db::upsert_vendor(&conn, Some(remote_id_str), &name, &uid, Some(b)).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -356,7 +358,50 @@ async fn rename_vendor(
         }
     }
     let conn = db.0.lock().unwrap();
-    db::upsert_vendor(&conn, remote_id.as_deref(), &name, &uid).map_err(|e| e.to_string())
+    db::upsert_vendor(&conn, remote_id.as_deref(), &name, &uid, None).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn update_vendor_business(
+    uid: String,
+    vendor_id: i32,
+    remote_id: Option<String>,
+    business: bool,
+    db: State<'_, DbState>,
+    firebase: State<'_, FirebaseState>,
+) -> Result<(), String> {
+    if firebase.0.is_available() {
+        if let Some(ref rid) = remote_id {
+            if !rid.starts_with("local_") {
+                let data = json!({ "business": business });
+                let _ = firebase.0.update(&format!("users/{}/vendors/{}", uid, rid), &data).await;
+            }
+        }
+    }
+    let conn = db.0.lock().unwrap();
+    db::update_vendor_business(&conn, vendor_id, &uid, business).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn update_vendor(
+    uid: String,
+    vendor_id: i32,
+    remote_id: Option<String>,
+    name: String,
+    business: bool,
+    db: State<'_, DbState>,
+    firebase: State<'_, FirebaseState>,
+) -> Result<(), String> {
+    if firebase.0.is_available() {
+        if let Some(ref rid) = remote_id {
+            if !rid.starts_with("local_") {
+                let data = json!({ "name": name, "business": business });
+                let _ = firebase.0.update(&format!("users/{}/vendors/{}", uid, rid), &data).await;
+            }
+        }
+    }
+    let conn = db.0.lock().unwrap();
+    db::update_vendor(&conn, vendor_id, remote_id.as_deref(), &name, &uid, business).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -481,7 +526,7 @@ async fn add_expense(
     let vendor_id = {
         let conn = db.0.lock().unwrap();
         let remote_id_str = remote_vendor_id.clone().unwrap_or_else(|| format!("local_{}", chrono::Utc::now().timestamp_millis()));
-        db::upsert_vendor(&conn, Some(&remote_id_str), &vendor_name, &uid).unwrap()
+        db::upsert_vendor(&conn, Some(&remote_id_str), &vendor_name, &uid, Some(true)).unwrap()
     };
 
     // 3. Push to Firebase
@@ -570,7 +615,7 @@ async fn update_expense(
     let vendor_id = {
         let conn = db.0.lock().unwrap();
         let remote_id_str = remote_vendor_id.clone().unwrap_or_else(|| format!("local_{}", chrono::Utc::now().timestamp_millis()));
-        db::upsert_vendor(&conn, Some(&remote_id_str), &vendor_name, &uid).unwrap()
+        db::upsert_vendor(&conn, Some(&remote_id_str), &vendor_name, &uid, Some(true)).unwrap()
     };
 
     // 3. Update Firebase
@@ -671,7 +716,8 @@ async fn sync_all(uid: String, db: State<'_, DbState>, firebase: State<'_, Fireb
         for (rid, d) in map {
             remote_vendor_ids.insert(rid.clone());
             if let Some(name) = d.get("name").and_then(|n| n.as_str()) {
-                let _ = db::upsert_vendor(&conn, Some(&rid), name, &uid);
+                let business = d.get("business").and_then(|b| b.as_bool()).unwrap_or(true);
+                let _ = db::upsert_vendor(&conn, Some(&rid), name, &uid, Some(business));
                 remote_vendors_by_name.insert(name.trim().to_lowercase(), rid);
             }
         }
@@ -715,7 +761,7 @@ async fn sync_all(uid: String, db: State<'_, DbState>, firebase: State<'_, Fireb
                             params![rv, local_v.id],
                         );
                     } else {
-                        let _ = db::upsert_vendor(&conn, Some(&rv), &vendor_name, &uid);
+                        let _ = db::upsert_vendor(&conn, Some(&rv), &vendor_name, &uid, Some(true));
                     }
                 }
             }
@@ -851,6 +897,8 @@ pub fn run() {
             add_vendor,
             rename_vendor,
             delete_vendor,
+            update_vendor,
+            update_vendor_business,
             get_vendors_by_category,
             get_expenses_by_category_and_vendor,
             get_expenses_with_categories,

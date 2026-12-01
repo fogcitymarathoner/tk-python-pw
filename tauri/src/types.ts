@@ -10,6 +10,7 @@ export interface Vendor {
   remoteId: string | null;
   name: string;
   userId: string;
+  business: boolean;
 }
 
 export interface Expense {
@@ -45,6 +46,7 @@ export interface SubscriptionRecord {
 }
 
 export type SubStatusFilter = "active" | "inactive" | "all";
+export type VendorBusinessFilter = "business" | "personal" | "all";
 export type ExpenseSortCol = "d" | "v" | "a" | "m";
 
 export type SwimWorkout = {

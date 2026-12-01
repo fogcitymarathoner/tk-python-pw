@@ -16,7 +16,7 @@ export type TauriSeed = {
     }
   >;
   categories?: Array<{ id: number; remoteId: string | null; name: string; userId: string }>;
-  vendors?: Array<{ id: number; remoteId: string | null; name: string; userId: string }>;
+  vendors?: Array<{ id: number; remoteId: string | null; name: string; userId: string; business?: boolean }>;
   expenses?: Array<{
     localId: number;
     remoteId: string | null;
@@ -68,8 +68,8 @@ export const defaultE2eSeed: TauriSeed = {
     { id: 2, remoteId: null, name: "Travel", userId: "user-1" },
   ],
   vendors: [
-    { id: 1, remoteId: "v1", name: "Costco", userId: "user-1" },
-    { id: 2, remoteId: null, name: "Uber", userId: "user-1" },
+    { id: 1, remoteId: "v1", name: "Costco", userId: "user-1", business: true },
+    { id: 2, remoteId: null, name: "Uber", userId: "user-1", business: true },
   ],
   expenses: [
     {
@@ -118,13 +118,13 @@ export function installTauriMock() {
   };
 
   const findOrCreate = (
-    list: Array<{ id: number; remoteId: string | null; name: string; userId: string }>,
+    list: Array<{ id: number; remoteId: string | null; name: string; userId: string; business?: boolean }>,
     uid: string,
     name: string,
   ) => {
     const existing = list.find((item) => item.name.toLowerCase() === name.toLowerCase());
     if (existing) return existing;
-    const created = { id: state.nextId++, remoteId: null, name, userId: uid };
+    const created = { id: state.nextId++, remoteId: null, name, userId: uid, business: true };
     list.push(created);
     return created;
   };
@@ -196,11 +196,15 @@ export function installTauriMock() {
         case "get_categories":
           return [...state.categories];
         case "get_vendors":
-          return [...state.vendors];
-        case "get_vendors_by_category":
-          return state.vendors.filter((vendor) =>
-            state.expenses.some((e) => e.categoryId === args.categoryId && e.vendorId === vendor.id),
+          return [...state.vendors].sort((a, b) =>
+            a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
           );
+        case "get_vendors_by_category":
+          return state.vendors
+            .filter((vendor) =>
+              state.expenses.some((e) => e.categoryId === args.categoryId && e.vendorId === vendor.id),
+            )
+            .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
         case "get_expenses_with_categories":
           return [...state.expenses];
         case "get_expenses_by_category_and_vendor":
@@ -219,8 +223,29 @@ export function installTauriMock() {
         case "delete_category":
           state.categories = state.categories.filter((c) => c.id !== args.catId);
           return;
-        case "add_vendor":
-          return findOrCreate(state.vendors, String(args.uid), String(args.name)).id;
+        case "add_vendor": {
+          const item = findOrCreate(state.vendors, String(args.uid), String(args.name));
+          if (args.business !== undefined) item.business = Boolean(args.business);
+          return item.id;
+        }
+        case "update_vendor": {
+          const vendor = state.vendors.find((v) => v.id === args.vendorId);
+          if (vendor) {
+            if (args.name !== undefined) vendor.name = String(args.name);
+            if (args.business !== undefined) vendor.business = Boolean(args.business);
+            state.expenses.forEach((e) => {
+              if (e.vendorId === vendor.id) {
+                e.vendorName = vendor.name;
+              }
+            });
+          }
+          return;
+        }
+        case "update_vendor_business": {
+          const vendor = state.vendors.find((v) => v.id === args.vendorId);
+          if (vendor) vendor.business = Boolean(args.business);
+          return;
+        }
         case "rename_vendor": {
           const vendor = state.vendors.find((v) => v.id === args.vendorId);
           if (vendor) vendor.name = String(args.name);

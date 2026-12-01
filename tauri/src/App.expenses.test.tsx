@@ -165,7 +165,9 @@ describe("Expenses tab", () => {
   });
 
   it("manages vendors including existing-name selection", async () => {
-    const { user } = await renderApp();
+    const { user, backend } = await renderApp();
+    expect(backend.state.vendors.every((v) => v.business === true)).toBe(true);
+
     (window.prompt as jest.Mock).mockReturnValueOnce("   ");
     await user.click(within(vendorPanel()).getByRole("button", { name: /Add/ }));
 
@@ -176,11 +178,16 @@ describe("Expenses tab", () => {
     (window.prompt as jest.Mock).mockReturnValueOnce("Amazon");
     await user.click(within(vendorPanel()).getByRole("button", { name: /Add/ }));
     expect(await screen.findByText("✅ Vendor 'Amazon' added")).toBeInTheDocument();
+    expect(backend.state.vendors.find((v) => v.name === "Amazon")?.business).toBe(true);
 
     await user.click(screen.getByText("👤 Amazon"));
-    (window.prompt as jest.Mock).mockReturnValueOnce("AWS");
-    await user.click(within(vendorPanel()).getByRole("button", { name: /Rename/ }));
-    expect(await screen.findByText("✅ Vendor renamed to 'AWS'")).toBeInTheDocument();
+    await user.click(within(vendorPanel()).getByRole("button", { name: /Edit/ }));
+    expect(await screen.findByText("✏️ Edit Vendor")).toBeInTheDocument();
+    const editNameInput = screen.getByLabelText(/^Name:/i);
+    await user.clear(editNameInput);
+    await user.type(editNameInput, "AWS");
+    await user.click(screen.getByRole("button", { name: /Save/i }));
+    expect(await screen.findByText("✅ Vendor 'AWS' updated")).toBeInTheDocument();
 
     await user.click(screen.getByText("👤 Uber"));
     (window.confirm as jest.Mock).mockReturnValueOnce(true);
@@ -193,6 +200,144 @@ describe("Expenses tab", () => {
     await user.click(screen.getByText("👤 Costco"));
     expect(await screen.findByText(/auto-filled category 'Food'/)).toBeInTheDocument();
     expect(screen.getByText("📁 Food").closest(".list-item")).toHaveClass("selected");
+  });
+
+  it("edits vendor name and business boolean using the edit button in filter panel", async () => {
+    const { user, backend } = await renderApp();
+    const vendorPanelEl = vendorPanel();
+    
+    // Select Costco and click Edit button
+    await user.click(within(vendorPanelEl).getByText("👤 Costco"));
+    await user.click(within(vendorPanelEl).getByRole("button", { name: /Edit/ }));
+
+    // Edit Vendor modal should appear
+    expect(await screen.findByText("✏️ Edit Vendor")).toBeInTheDocument();
+    const nameInput = screen.getByLabelText(/^Name:/i);
+    const businessSwitch = screen.getByRole("switch", { name: "Business" });
+
+    expect(nameInput).toHaveValue("Costco");
+    expect(businessSwitch).toHaveAttribute("aria-checked", "true");
+
+    // Edit name and toggle business to false via switch
+    await user.clear(nameInput);
+    await user.type(nameInput, "Costco Wholesale");
+    await user.click(businessSwitch);
+    expect(businessSwitch).toHaveAttribute("aria-checked", "false");
+
+    // Save changes
+    await user.click(screen.getByRole("button", { name: /Save/i }));
+
+    // Status message and backend update verified
+    expect(await screen.findByText("✅ Vendor 'Costco Wholesale' updated")).toBeInTheDocument();
+    const updatedVendor = backend.state.vendors.find((v) => v.id === 1);
+    expect(updatedVendor?.name).toBe("Costco Wholesale");
+    expect(updatedVendor?.business).toBe(false);
+  });
+
+  it("allows editing selected vendor from the expense modal pencil icon", async () => {
+    const { user, backend } = await renderApp();
+    await user.click(screen.getByRole("button", { name: /Add Expense/ }));
+    const expenseModal = screen.getByText("💰 Add Expense").closest(".modal-content") as HTMLElement;
+    
+    // Select Uber
+    const vendorSelect = within(expenseModal).getByLabelText(/Vendor:/i);
+    await user.selectOptions(vendorSelect, "Uber");
+
+    // Click the pencil button next to the dropdown
+    const editBtn = within(expenseModal).getByRole("button", { name: "Edit vendor Uber" });
+    await user.click(editBtn);
+
+    // Vendor modal should be open
+    expect(await screen.findByText("✏️ Edit Vendor")).toBeInTheDocument();
+    const businessSwitch = screen.getByRole("switch", { name: "Business" });
+    expect(businessSwitch).toHaveAttribute("aria-checked", "true");
+    await user.click(businessSwitch);
+    expect(businessSwitch).toHaveAttribute("aria-checked", "false");
+
+    await user.click(screen.getByRole("button", { name: /Save/i }));
+    expect(await screen.findByText("✅ Vendor 'Uber' updated")).toBeInTheDocument();
+    expect(backend.state.vendors.find((v) => v.name === "Uber")?.business).toBe(false);
+  });
+
+  it("filters expenses and manages business boolean via the vendors dropdown in expenses filter", async () => {
+    const { user, backend } = await renderApp({
+      vendors: [
+        { id: 1, remoteId: "v1", name: "zebra", userId: "user-1", business: true },
+        { id: 2, remoteId: "v2", name: "Apple", userId: "user-1", business: true },
+        { id: 3, remoteId: "v3", name: "banana", userId: "user-1", business: true },
+      ],
+    });
+
+    const filterDropdown = screen.getByRole("combobox", {
+      name: "Vendors dropdown in expenses filter",
+    });
+
+    // Check case-insensitive sort in dropdown options
+    const optionTexts = within(filterDropdown)
+      .getAllByRole("option")
+      .map((opt) => opt.textContent);
+    expect(optionTexts).toEqual(["🏷️ All Vendors", "Apple", "banana", "zebra"]);
+
+    // Select 'banana'
+    await user.selectOptions(filterDropdown, "3");
+
+    // The pencil button next to the dropdown in expenses filter should be enabled
+    const editBtn = screen.getByRole("button", { name: "Edit vendor banana" });
+    expect(editBtn).not.toBeDisabled();
+    await user.click(editBtn);
+
+    // Modal opens to change name and business boolean
+    expect(await screen.findByText("✏️ Edit Vendor")).toBeInTheDocument();
+    const nameInput = screen.getByLabelText(/^Name:/i);
+    const businessSwitch = screen.getByRole("switch", { name: "Business" });
+
+    expect(nameInput).toHaveValue("banana");
+    expect(businessSwitch).toHaveAttribute("aria-checked", "true");
+
+    // Toggle business boolean to false
+    await user.click(businessSwitch);
+    expect(businessSwitch).toHaveAttribute("aria-checked", "false");
+
+    await user.click(screen.getByRole("button", { name: /Save/i }));
+    expect(await screen.findByText("✅ Vendor 'banana' updated")).toBeInTheDocument();
+    expect(backend.state.vendors.find((v) => v.id === 3)?.business).toBe(false);
+  });
+
+  it("switches between business and non-business vendors in expenses filter vendor list", async () => {
+    const { user } = await renderApp({
+      vendors: [
+        { id: 1, remoteId: "v1", name: "Costco", userId: "user-1", business: true },
+        { id: 2, remoteId: "v2", name: "Netflix Personal", userId: "user-1", business: false },
+      ],
+    });
+
+    const vendorPanelEl = vendorPanel();
+    // Default is Business
+    expect(within(vendorPanelEl).getByText("👤 Costco")).toBeInTheDocument();
+    expect(within(vendorPanelEl).queryByText("👤 Netflix Personal")).not.toBeInTheDocument();
+
+    // Click Non-Business segmented pill
+    const businessPill = within(vendorPanelEl).getByRole("radio", { name: "Business" });
+    const nonBusinessPill = within(vendorPanelEl).getByRole("radio", { name: "Non-Business" });
+    const allPill = within(vendorPanelEl).getByRole("radio", { name: "All" });
+
+    expect(businessPill).toHaveAttribute("aria-checked", "true");
+    await user.click(nonBusinessPill);
+    expect(nonBusinessPill).toHaveAttribute("aria-checked", "true");
+
+    // Now Non-Business is shown
+    expect(within(vendorPanelEl).queryByText("👤 Costco")).not.toBeInTheDocument();
+    expect(within(vendorPanelEl).getByText("👤 Netflix Personal")).toBeInTheDocument();
+
+    // Click All pill
+    await user.click(allPill);
+    expect(within(vendorPanelEl).getByText("👤 Costco")).toBeInTheDocument();
+    expect(within(vendorPanelEl).getByText("👤 Netflix Personal")).toBeInTheDocument();
+
+    // Click back to Business
+    await user.click(businessPill);
+    expect(within(vendorPanelEl).getByText("👤 Costco")).toBeInTheDocument();
+    expect(within(vendorPanelEl).queryByText("👤 Netflix Personal")).not.toBeInTheDocument();
   });
 
   it("pre-fills the add-expense modal from the current filters", async () => {
@@ -223,6 +368,7 @@ describe("Expenses tab", () => {
         delete_category: "del-cat",
         add_vendor: "vend-fail",
         rename_vendor: "rename-vend",
+        update_vendor: "update-vend",
         delete_vendor: "del-vend",
         add_expense: "exp-fail",
         update_expense: "upd-fail",
@@ -249,8 +395,10 @@ describe("Expenses tab", () => {
     await user.click(within(vendorPanel()).getByRole("button", { name: /Add/ }));
     expect(window.alert).toHaveBeenCalledWith("Error: vend-fail");
     await user.click(screen.getByText("👤 Costco"));
-    await user.click(within(vendorPanel()).getByRole("button", { name: /Rename/ }));
-    expect(window.alert).toHaveBeenCalledWith("Error: rename-vend");
+    await user.click(within(vendorPanel()).getByRole("button", { name: /Edit/ }));
+    await user.click(screen.getByRole("button", { name: /Save/i }));
+    expect(window.alert).toHaveBeenCalledWith("Error: update-vend");
+    await user.click(screen.getByRole("button", { name: /Cancel/i }));
     await user.click(within(vendorPanel()).getByRole("button", { name: /Delete/ }));
     expect(window.alert).toHaveBeenCalledWith("Error: del-vend");
 
@@ -307,9 +455,9 @@ describe("Expenses tab", () => {
     expect(invoke).not.toHaveBeenCalledWith("delete_category", expect.anything());
 
     await user.click(screen.getByText("👤 Costco"));
-    (window.prompt as jest.Mock).mockReturnValueOnce(null);
-    await user.click(within(vendorPanel()).getByRole("button", { name: /Rename/ }));
-    expect(invoke).not.toHaveBeenCalledWith("rename_vendor", expect.anything());
+    await user.click(within(vendorPanel()).getByRole("button", { name: /Edit/ }));
+    await user.click(screen.getByRole("button", { name: /Cancel/i }));
+    expect(invoke).not.toHaveBeenCalledWith("update_vendor", expect.anything());
     (window.confirm as jest.Mock).mockReturnValueOnce(false);
     await user.click(within(vendorPanel()).getByRole("button", { name: /Delete/ }));
     expect(invoke).not.toHaveBeenCalledWith("delete_vendor", expect.anything());

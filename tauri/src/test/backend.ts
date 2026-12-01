@@ -76,7 +76,7 @@ export function createBackend(seed: BackendSeed = {}) {
   const findOrCreateVendor = (uid: string, name: string): Vendor => {
     const existing = state.vendors.find((v) => v.name.toLowerCase() === name.toLowerCase());
     if (existing) return existing;
-    const created: Vendor = { id: state.nextId++, remoteId: null, name, userId: uid };
+    const created: Vendor = { id: state.nextId++, remoteId: null, name, userId: uid, business: true };
     state.vendors.push(created);
     return created;
   };
@@ -163,7 +163,9 @@ export function createBackend(seed: BackendSeed = {}) {
       case "get_categories":
         return [...state.categories];
       case "get_vendors":
-        return [...state.vendors];
+        return [...state.vendors].sort((a, b) =>
+          a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+        );
       case "get_vendors_by_category": {
         const vendorIds = new Set(
           state.expenses
@@ -171,7 +173,9 @@ export function createBackend(seed: BackendSeed = {}) {
             .map((e) => e.vendorId)
             .filter((id): id is number => id != null),
         );
-        return state.vendors.filter((v) => vendorIds.has(v.id));
+        return state.vendors
+          .filter((v) => vendorIds.has(v.id))
+          .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
       }
       case "get_expenses_with_categories":
         return sortExpenses(state.expenses, Boolean(args.ascending));
@@ -198,7 +202,28 @@ export function createBackend(seed: BackendSeed = {}) {
       }
       case "add_vendor": {
         const created = findOrCreateVendor(String(args.uid), String(args.name));
+        if (args.business !== undefined) {
+          created.business = Boolean(args.business);
+        }
         return created.id;
+      }
+      case "update_vendor": {
+        const vendor = state.vendors.find((v) => v.id === args.vendorId);
+        if (vendor) {
+          if (args.name !== undefined) vendor.name = String(args.name);
+          if (args.business !== undefined) vendor.business = Boolean(args.business);
+          state.expenses.forEach((e) => {
+            if (e.vendorId === vendor.id) {
+              e.vendorName = vendor.name;
+            }
+          });
+        }
+        return;
+      }
+      case "update_vendor_business": {
+        const vendor = state.vendors.find((v) => v.id === args.vendorId);
+        if (vendor) vendor.business = Boolean(args.business);
+        return;
       }
       case "rename_vendor": {
         const vendor = state.vendors.find((v) => v.id === args.vendorId);

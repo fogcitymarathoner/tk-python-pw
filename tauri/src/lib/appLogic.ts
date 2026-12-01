@@ -5,6 +5,8 @@ import type {
   SubscriptionPeriod,
   SubscriptionRecord,
   SubStatusFilter,
+  Vendor,
+  VendorBusinessFilter,
 } from "../types";
 
 export const MONTHS = [
@@ -264,4 +266,16 @@ export function mostUsedCategoryForVendor(expenses: Expense[], vName: string): s
 
 export function clampPaneWidth(width: number, min = 150, max = 500): number {
   return Math.max(min, Math.min(max, width));
+}
+
+export function sortVendorsCaseInsensitive(vendors: Vendor[]): Vendor[] {
+  return [...vendors].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+  );
+}
+
+export function filterVendorsByBusiness(vendors: Vendor[], filter: VendorBusinessFilter): Vendor[] {
+  if (filter === "business") return vendors.filter((v) => v.business === true);
+  if (filter === "personal") return vendors.filter((v) => v.business === false);
+  return vendors;
 }

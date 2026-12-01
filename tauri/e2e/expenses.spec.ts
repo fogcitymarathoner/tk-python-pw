@@ -71,9 +71,11 @@ test.describe("expenses", () => {
     await vendorPanel.getByRole("button", { name: /Add/ }).click();
     await expect(page.getByText("✅ Vendor 'Amazon' added")).toBeVisible();
     await page.getByText("👤 Amazon").click();
-    await acceptNextDialog(page, "AWS");
-    await vendorPanel.getByRole("button", { name: /Rename/ }).click();
-    await expect(page.getByText("✅ Vendor renamed to 'AWS'")).toBeVisible();
+    await vendorPanel.getByRole("button", { name: /Edit/ }).click();
+    const vendorModal = page.locator(".modal-content");
+    await formControl(vendorModal, "Name:").fill("AWS");
+    await vendorModal.getByRole("button", { name: /Save/ }).click();
+    await expect(page.getByText("✅ Vendor 'AWS' updated")).toBeVisible();
     await page.getByText("👤 Uber").click();
     await acceptNextDialog(page);
     await vendorPanel.getByRole("button", { name: /Delete/ }).click();

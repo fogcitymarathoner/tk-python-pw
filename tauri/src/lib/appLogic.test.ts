@@ -17,8 +17,10 @@ import {
   passwordMatchesSearch,
   periodUsesDueMonth,
   sortExpenses,
+  sortVendorsCaseInsensitive,
+  filterVendorsByBusiness,
 } from "./appLogic";
-import type { Expense, PasswordRecord, SubscriptionRecord } from "../types";
+import type { Expense, PasswordRecord, SubscriptionRecord, Vendor } from "../types";
 
 const pw = (overrides: Partial<PasswordRecord> = {}): PasswordRecord => ({
   vendor: "GitHub",
@@ -241,5 +243,26 @@ describe("expense helpers", () => {
     expect(clampPaneWidth(240)).toBe(240);
     expect(clampPaneWidth(900)).toBe(500);
     expect(clampPaneWidth(20, 10, 30)).toBe(20);
+  });
+
+  it("sorts vendors case-insensitively", () => {
+    const list: Vendor[] = [
+      { id: 1, remoteId: null, name: "zebra", userId: "u1", business: true },
+      { id: 2, remoteId: null, name: "Apple", userId: "u1", business: true },
+      { id: 3, remoteId: null, name: "banana", userId: "u1", business: false },
+      { id: 4, remoteId: null, name: "Cat", userId: "u1", business: true },
+    ];
+    const sorted = sortVendorsCaseInsensitive(list);
+    expect(sorted.map((v) => v.name)).toEqual(["Apple", "banana", "Cat", "zebra"]);
+  });
+
+  it("filters vendors by business status", () => {
+    const list: Vendor[] = [
+      { id: 1, remoteId: null, name: "Costco", userId: "u1", business: true },
+      { id: 2, remoteId: null, name: "Netflix", userId: "u1", business: false },
+    ];
+    expect(filterVendorsByBusiness(list, "business").map((v) => v.name)).toEqual(["Costco"]);
+    expect(filterVendorsByBusiness(list, "personal").map((v) => v.name)).toEqual(["Netflix"]);
+    expect(filterVendorsByBusiness(list, "all")).toHaveLength(2);
   });
 });

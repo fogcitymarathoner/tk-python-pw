@@ -314,7 +314,7 @@ class LocalDB:
 
     def get_vendors(self, user_id):
         c = self.conn.cursor()
-        c.execute("SELECT id, remoteId, name FROM vendors WHERE userId = ? ORDER BY name", (user_id,))
+        c.execute("SELECT id, remoteId, name FROM vendors WHERE userId = ? ORDER BY name COLLATE NOCASE ASC", (user_id,))
         return c.fetchall()
 
     def get_vendor_by_remote(self, remote_id):
@@ -347,7 +347,7 @@ class LocalDB:
 
     def get_categories(self, user_id):
         c = self.conn.cursor()
-        c.execute("SELECT id, remoteId, name FROM categories WHERE userId = ? ORDER BY name", (user_id,))
+        c.execute("SELECT id, remoteId, name FROM categories WHERE userId = ? ORDER BY name COLLATE NOCASE ASC", (user_id,))
         return c.fetchall()
 
     def get_category_by_remote(self, remote_id):
@@ -385,7 +385,7 @@ class LocalDB:
                            INNER JOIN expenses e ON e.vendorId = v.id
                   WHERE e.categoryId = ?
                     AND e.userId = ?
-                  ORDER BY v.name
+                  ORDER BY v.name COLLATE NOCASE ASC
                   """, (category_id, user_id))
         return c.fetchall()
 

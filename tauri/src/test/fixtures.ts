@@ -9,8 +9,8 @@ import type {
 export const food: Category = { id: 1, remoteId: "c1", name: "Food", userId: "user-1" };
 export const travel: Category = { id: 2, remoteId: null, name: "Travel", userId: "user-1" };
 
-export const costco: Vendor = { id: 1, remoteId: "v1", name: "Costco", userId: "user-1" };
-export const uber: Vendor = { id: 2, remoteId: null, name: "Uber", userId: "user-1" };
+export const costco: Vendor = { id: 1, remoteId: "v1", name: "Costco", userId: "user-1", business: true };
+export const uber: Vendor = { id: 2, remoteId: null, name: "Uber", userId: "user-1", business: true };
 
 export const groceryExpense: Expense = {
   localId: 1,

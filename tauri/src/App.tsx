@@ -11,6 +11,7 @@ import "./App.css";
 import type {
   Category,
   Vendor,
+  VendorBusinessFilter,
   Expense,
   PasswordRecord,
   SubscriptionPeriod,
@@ -31,6 +32,8 @@ import {
   sortExpenses as sortExpenseRows,
   mostUsedCategoryForVendor,
   clampPaneWidth,
+  sortVendorsCaseInsensitive,
+  filterVendorsByBusiness,
 } from "./lib/appLogic";
 import {
   PW_COLUMN_DEFAULTS,
@@ -64,6 +67,31 @@ function StatusSwitch({
       </span>
       <span className="status-switch-text" aria-hidden="true">
         {checked ? "Active" : "Inactive"}
+      </span>
+    </button>
+  );
+}
+
+function BooleanSwitch({
+  checked,
+  onToggle,
+  ariaLabel,
+}: {
+  checked: boolean;
+  onToggle: () => void;
+  ariaLabel: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={ariaLabel}
+      className={`status-switch ${checked ? "on" : "off"}`}
+      onClick={onToggle}
+    >
+      <span className="status-switch-track" aria-hidden="true">
+        <span className="status-switch-thumb" />
       </span>
     </button>
   );
@@ -108,6 +136,11 @@ function App() {
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState<boolean>(false);
   const [expenseModalMode, setExpenseModalMode] = useState<"add" | "edit">("add");
 
+  const [isVendorModalOpen, setIsVendorModalOpen] = useState<boolean>(false);
+  const [editingVendor, setEditingVendor] = useState<Vendor | null>(null);
+  const [vendorEditName, setVendorEditName] = useState<string>("");
+  const [vendorEditBusiness, setVendorEditBusiness] = useState<boolean>(true);
+
   // --- Passwords State ---
   const [passwordsMap, setPasswordsMap] = useState<Record<string, PasswordRecord>>({});
   const [pwSearch, setPwSearch] = useState<string>("");
@@ -146,6 +179,7 @@ function App() {
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null); // null means "All Expenses"
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [selectedVendor, setSelectedVendor] = useState<Vendor | null>(null); // null means "All Vendors"
+  const [vendorBusinessFilter, setVendorBusinessFilter] = useState<VendorBusinessFilter>("business");
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [selectedExpense, setSelectedExpense] = useState<Expense | null>(null);
   
@@ -744,7 +778,19 @@ function App() {
     setSelectedCategory(null);
     setSelectedVendor(null);
     setSelectedExpense(null);
+    setVendorBusinessFilter("business");
     refreshExpenseData();
+  };
+
+  const handleVendorBusinessFilterChange = (nextFilter: VendorBusinessFilter) => {
+    setVendorBusinessFilter(nextFilter);
+    if (selectedVendor) {
+      if (nextFilter === "business" && !selectedVendor.business) {
+        handleVendorSelect(null);
+      } else if (nextFilter === "personal" && selectedVendor.business) {
+        handleVendorSelect(null);
+      }
+    }
   };
 
   // Column Actions
@@ -881,8 +927,9 @@ function App() {
       return;
     }
 
+    const isBiz = vendorBusinessFilter !== "personal";
     try {
-      const newId = await invoke<number>("add_vendor", { uid: userUid, name: vName });
+      const newId = await invoke<number>("add_vendor", { uid: userUid, name: vName, business: isBiz });
       setStatusMsg(`✅ Vendor '${vName}' added`);
       
       const newVendor: Vendor = {
@@ -890,6 +937,7 @@ function App() {
         remoteId: null,
         name: vName,
         userId: userUid,
+        business: isBiz,
       };
 
       // Clear category selection so we see all vendors and the new vendor is shown
@@ -911,23 +959,36 @@ function App() {
     }
   };
 
-  const handleRenameVendor = async () => {
-    if (!selectedVendor) {
-      alert("Please select a vendor to rename");
+  const openVendorModal = (vend: Vendor) => {
+    setEditingVendor(vend);
+    setVendorEditName(vend.name);
+    setVendorEditBusiness(vend.business ?? true);
+    setIsVendorModalOpen(true);
+  };
+
+  const closeVendorModal = () => {
+    setIsVendorModalOpen(false);
+    setEditingVendor(null);
+  };
+
+  const handleSaveVendor = async () => {
+    if (!editingVendor) return;
+    const trimmed = vendorEditName.trim();
+    if (!trimmed) {
+      alert("Vendor name is required");
       return;
     }
-    const name = prompt(`Rename vendor '${selectedVendor.name}' to:`, selectedVendor.name);
-    if (!name || !name.trim()) return;
-    const newName = name.trim();
+
     try {
-      await invoke("rename_vendor", {
+      await invoke("update_vendor", {
         uid: userUid,
-        vendorId: selectedVendor.id,
-        remoteId: selectedVendor.remoteId,
-        name: newName,
+        vendorId: editingVendor.id,
+        remoteId: editingVendor.remoteId,
+        name: trimmed,
+        business: vendorEditBusiness,
       });
-      setStatusMsg(`✅ Vendor renamed to '${newName}'`);
-      setSelectedVendor(null);
+      setStatusMsg(`✅ Vendor '${trimmed}' updated`);
+      closeVendorModal();
       refreshExpenseData();
     } catch (err: any) {
       alert(`Error: ${err}`);
@@ -1672,6 +1733,35 @@ function App() {
               <div className="panel-header">
                 <span>Vendors/Customers</span>
               </div>
+              <div className="vendor-filter-segmented" role="radiogroup" aria-label="Vendor Business Filter">
+                <button
+                  type="button"
+                  className={`segmented-pill pill-business ${vendorBusinessFilter === "business" ? "active" : ""}`}
+                  onClick={() => handleVendorBusinessFilterChange("business")}
+                  aria-checked={vendorBusinessFilter === "business"}
+                  role="radio"
+                >
+                  Business
+                </button>
+                <button
+                  type="button"
+                  className={`segmented-pill pill-personal ${vendorBusinessFilter === "personal" ? "active" : ""}`}
+                  onClick={() => handleVendorBusinessFilterChange("personal")}
+                  aria-checked={vendorBusinessFilter === "personal"}
+                  role="radio"
+                >
+                  Non-Business
+                </button>
+                <button
+                  type="button"
+                  className={`segmented-pill pill-all ${vendorBusinessFilter === "all" ? "active" : ""}`}
+                  onClick={() => handleVendorBusinessFilterChange("all")}
+                  aria-checked={vendorBusinessFilter === "all"}
+                  role="radio"
+                >
+                  All
+                </button>
+              </div>
               <div className="list-box">
                 <div
                   className={`list-item ${selectedVendor === null ? "selected" : ""}`}
@@ -1679,7 +1769,9 @@ function App() {
                 >
                   🏷️ All Vendors
                 </div>
-                {vendors.map((vend) => (
+                {sortVendorsCaseInsensitive(
+                  filterVendorsByBusiness(vendors, vendorBusinessFilter)
+                ).map((vend) => (
                   <div
                     key={vend.id}
                     className={`list-item ${selectedVendor?.id === vend.id ? "selected" : ""}`}
@@ -1691,7 +1783,7 @@ function App() {
               </div>
               <div className="panel-actions">
                 <button onClick={handleAddVendor}>➕ Add</button>
-                <button onClick={handleRenameVendor} disabled={!selectedVendor}>✏️ Rename</button>
+                <button onClick={() => selectedVendor && openVendorModal(selectedVendor)} disabled={!selectedVendor} title="Edit vendor name and business boolean">✏️ Edit</button>
                 <button onClick={handleDeleteVendor} disabled={!selectedVendor}>🗑️ Delete</button>
               </div>
             </div>
@@ -1708,7 +1800,44 @@ function App() {
                     : "📊 All Expenses"}{" "}
                   ({expenses.length} items)
                 </span>
-                <div style={{ display: "flex", gap: "8px" }}>
+                <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                  <div className="expenses-filter-vendor-select" style={{ display: "flex", gap: "4px", alignItems: "center" }}>
+                    <select
+                      className="input-field"
+                      style={{ padding: "4px 8px", fontSize: "0.85em", height: "30px", minWidth: "140px" }}
+                      value={selectedVendor?.id ?? ""}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (!val) {
+                          handleVendorSelect(null);
+                        } else {
+                          const v = allVendors.find((vend) => String(vend.id) === val);
+                          handleVendorSelect(v || null);
+                        }
+                      }}
+                      aria-label="Vendors dropdown in expenses filter"
+                    >
+                      <option value="">🏷️ All Vendors</option>
+                      {sortVendorsCaseInsensitive(
+                        filterVendorsByBusiness(vendors.length > 0 ? vendors : allVendors, vendorBusinessFilter)
+                      ).map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="vendor-dropdown-edit-btn"
+                      title={selectedVendor ? `Edit vendor ${selectedVendor.name}` : "Select a vendor to edit"}
+                      aria-label={selectedVendor ? `Edit vendor ${selectedVendor.name}` : "Edit vendor in filter"}
+                      disabled={!selectedVendor}
+                      onClick={() => selectedVendor && openVendorModal(selectedVendor)}
+                      style={{ height: "30px", padding: "0 8px", fontSize: "0.85em" }}
+                    >
+                      ✏️
+                    </button>
+                  </div>
                   <button onClick={toggleSortOrder}>
                     {sortAscending ? "⬆ Oldest First" : "⬇ Newest First"}
                   </button>
@@ -2074,22 +2203,42 @@ function App() {
             <div className="modal-body">
               <div className="form-grid">
                 <div className="form-group">
-                  <label>Vendor:</label>
-                  <select
-                    className="input-field"
-                    value={expVendor}
-                    onChange={(e) => {
-                      setExpVendor(e.target.value);
-                      autoFillCategoryForVendor(e.target.value);
-                    }}
-                  >
-                    <option value="">-- Select Vendor --</option>
-                    {allVendors.map((v) => (
-                      <option key={v.id} value={v.name}>
-                        {v.name}
-                      </option>
-                    ))}
-                  </select>
+                  <label htmlFor="expense-vendor-select">Vendor:</label>
+                  <div className="vendor-select-container">
+                    <select
+                      id="expense-vendor-select"
+                      className="input-field"
+                      value={expVendor}
+                      onChange={(e) => {
+                        setExpVendor(e.target.value);
+                        autoFillCategoryForVendor(e.target.value);
+                      }}
+                    >
+                      <option value="">-- Select Vendor --</option>
+                      {sortVendorsCaseInsensitive(allVendors).map((v) => (
+                        <option key={v.id} value={v.name}>
+                          {v.name}
+                        </option>
+                      ))}
+                    </select>
+                    {(() => {
+                      const matched = allVendors.find(
+                        (v) => v.name.toLowerCase() === expVendor.trim().toLowerCase()
+                      );
+                      return (
+                        <button
+                          type="button"
+                          className="vendor-dropdown-edit-btn"
+                          title={matched ? `Edit vendor ${matched.name}` : "Select a vendor to edit"}
+                          aria-label={matched ? `Edit vendor ${matched.name}` : "Edit vendor"}
+                          disabled={!matched}
+                          onClick={() => matched && openVendorModal(matched)}
+                        >
+                          ✏️
+                        </button>
+                      );
+                    })()}
+                  </div>
                 </div>
 
                 <div className="form-group">
@@ -2154,6 +2303,51 @@ function App() {
                   </>
                 )}
                 <button onClick={closeExpenseModal}>✖ Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* --- Edit Vendor Modal --- */}
+      {isVendorModalOpen && editingVendor && (
+        <div
+          className="modal-overlay"
+          onMouseDown={handleOverlayMouseDown}
+          onClick={(e) => handleOverlayClick(e, closeVendorModal)}
+        >
+          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "420px" }}>
+            <div className="modal-header">
+              <span>✏️ Edit Vendor</span>
+              <button className="modal-close-btn" onClick={closeVendorModal}>✕</button>
+            </div>
+            <div className="modal-body">
+              <div className="form-grid" style={{ gridTemplateColumns: "1fr" }}>
+                <div className="form-group">
+                  <label htmlFor="vendor-edit-name">Name:</label>
+                  <input
+                    id="vendor-edit-name"
+                    type="text"
+                    className="input-field"
+                    value={vendorEditName}
+                    onChange={(e) => setVendorEditName(e.target.value)}
+                    autoFocus
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="vendor-edit-business">Business:</label>
+                  <div className="vendor-business-control">
+                    <BooleanSwitch
+                      checked={vendorEditBusiness}
+                      ariaLabel="Business"
+                      onToggle={() => setVendorEditBusiness(!vendorEditBusiness)}
+                    />
+                  </div>
+                </div>
+              </div>
+              <div className="form-actions" style={{ marginTop: "20px" }}>
+                <button className="btn-primary" onClick={handleSaveVendor}>💾 Save</button>
+                <button onClick={closeVendorModal}>✖ Cancel</button>
               </div>
             </div>
           </div>

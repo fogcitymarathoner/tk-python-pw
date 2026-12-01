@@ -191,8 +191,9 @@ button.status-switch:active:not(:disabled) {
 }
 
 .status-switch.off .status-switch-track {
-  background-color: rgba(243, 139, 168, 0.14);
+  background-color: rgba(243, 139, 168, 0.35);
   border-color: var(--color-red);
+  box-shadow: 0 0 10px rgba(243, 139, 168, 0.25);
 }
 
 .status-switch-thumb {
@@ -670,6 +671,147 @@ tr.selected {
   background-color: var(--bg-active);
   color: var(--color-purple);
   font-weight: bold;
+}
+
+.vendor-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.vendor-item-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vendor-edit-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 2px 4px;
+  font-size: 0.85em;
+  border-radius: 4px;
+  opacity: 0.65;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+  line-height: 1;
+  color: inherit;
+}
+
+.vendor-edit-btn:hover {
+  opacity: 1;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.vendor-select-container {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+}
+
+.vendor-select-container select {
+  flex: 1;
+}
+
+.vendor-dropdown-edit-btn {
+  padding: 6px 10px;
+  font-size: 0.95em;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--bg-input);
+  color: var(--text-normal);
+  border-radius: 4px;
+  cursor: pointer;
+  line-height: 1;
+  transition: background-color 0.15s ease;
+}
+
+.vendor-dropdown-edit-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.vendor-dropdown-edit-btn:not(:disabled):hover {
+  background-color: var(--bg-hover);
+}
+
+.vendor-filter-segmented {
+  display: flex;
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--bg-input);
+  padding: 4px 6px;
+  gap: 4px;
+}
+
+.segmented-pill {
+  flex: 1;
+  padding: 4px 6px;
+  font-size: 0.78em;
+  font-weight: bold;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.segmented-pill:hover:not(.active) {
+  background-color: var(--bg-hover);
+  color: var(--text-normal);
+}
+
+.segmented-pill.active.pill-business {
+  background-color: rgba(166, 227, 161, 0.18);
+  color: var(--color-green);
+  border-color: rgba(166, 227, 161, 0.45);
+}
+
+.segmented-pill.active.pill-personal {
+  background-color: rgba(243, 139, 168, 0.18);
+  color: var(--color-red);
+  border-color: rgba(243, 139, 168, 0.45);
+}
+
+.segmented-pill.active.pill-all {
+  background-color: var(--bg-active);
+  color: var(--color-purple);
+  border-color: rgba(203, 166, 247, 0.45);
+}
+
+.vendor-business-control {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.vendor-business-control .status-switch {
+  flex: 0 0 auto;
+}
+
+.vendor-checkbox-label {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  width: auto !important;
+  text-align: left !important;
+  font-weight: normal !important;
+  cursor: pointer;
+  color: var(--text-normal) !important;
+  user-select: none;
+}
+
+.vendor-checkbox-label input[type="checkbox"] {
+  width: 18px !important;
+  height: 18px !important;
+  flex: 0 0 18px !important;
+  accent-color: var(--color-purple);
+  cursor: pointer;
 }
 
 .panel-actions {
