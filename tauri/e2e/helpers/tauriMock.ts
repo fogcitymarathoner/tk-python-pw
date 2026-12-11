@@ -13,6 +13,7 @@ export type TauriSeed = {
       memo: string;
       period?: string;
       status?: string;
+      recorded?: boolean;
     }
   >;
   categories?: Array<{ id: number; remoteId: string | null; name: string; userId: string }>;
@@ -176,6 +177,7 @@ export function installTauriMock() {
             memo: String(args.memo ?? ""),
             period: String(args.period ?? "monthly"),
             status: String(args.status ?? "active"),
+            recorded: Boolean(args.recorded),
           };
           return id;
         }
@@ -188,6 +190,7 @@ export function installTauriMock() {
             memo: String(args.memo ?? ""),
             period: String(args.period ?? "monthly"),
             status: String(args.status ?? "active"),
+            recorded: Boolean(args.recorded),
           };
           return;
         case "delete_subscription":

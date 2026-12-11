@@ -1004,6 +1004,34 @@ tr.selected {
   width: 100%;
 }
 
+.calendar-sub-badge.active {
+  background-color: var(--color-purple);
+  color: #11111b;
+}
+
+.calendar-sub-badge.inactive {
+  background-color: rgba(243, 139, 168, 0.15);
+  color: var(--color-red);
+  text-decoration: line-through;
+  border: 1px dashed var(--color-red);
+  opacity: 0.75;
+}
+
+.calendar-sub-badge.recorded,
+.calendar-day-list-item.recorded {
+  background-color: var(--color-red);
+  color: #11111b;
+  text-decoration: none;
+  border: none;
+  opacity: 1;
+}
+
+.calendar-recorded-check {
+  flex-shrink: 0;
+  margin: 0;
+  accent-color: var(--color-red);
+}
+
 .calendar-day-count:hover {
   filter: brightness(1.08);
 }
@@ -1018,6 +1046,12 @@ tr.selected {
   gap: 8px;
   max-height: 60vh;
   overflow-y: auto;
+}
+
+.calendar-day-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .calendar-day-list-item {
@@ -1045,6 +1079,15 @@ tr.selected {
   text-decoration: line-through;
   border: 1px dashed var(--color-red);
   opacity: 0.85;
+}
+
+.calendar-sub-badge.recorded,
+.calendar-day-list-item.recorded {
+  background-color: var(--color-red);
+  color: #11111b;
+  text-decoration: none;
+  border: none;
+  opacity: 1;
 }
 
 .calendar-day-list-name {

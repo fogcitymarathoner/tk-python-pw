@@ -171,6 +171,7 @@ function App() {
   const [calMonth, setCalMonth] = useState<number>(new Date().getMonth());
   const [calYear, setCalYear] = useState<number>(new Date().getFullYear());
   const [subStatus, setSubStatus] = useState<"active" | "inactive">("active");
+  const [subRecorded, setSubRecorded] = useState<boolean>(false);
   const [subStatusFilter, setSubStatusFilter] = useState<"active" | "inactive" | "all">("active");
   const [expandedCalDay, setExpandedCalDay] = useState<number | null>(null);
 
@@ -480,6 +481,7 @@ function App() {
     setSubAmount(record.amount);
     setSubMemo(record.memo);
     setSubStatus(record.status || "active");
+    setSubRecorded(!!record.recorded);
 
     const period = record.period || "monthly";
     setSubPeriod(period);
@@ -507,6 +509,7 @@ function App() {
     setSubDueDate("1st");
     setSubMemo("");
     setSubStatus("active");
+    setSubRecorded(false);
     setSubModalMode("add");
     setIsSubModalOpen(true);
   };
@@ -535,6 +538,7 @@ function App() {
         memo: subMemo,
         period: subPeriod,
         status: subStatus,
+        recorded: subRecorded,
       });
       setStatusMsg(`✅ Subscription '${subName}' added`);
       closeSubModal();
@@ -565,11 +569,38 @@ function App() {
         memo: subMemo,
         period: subPeriod,
         status: subStatus,
+        recorded: subRecorded,
       });
       setStatusMsg(`✅ Subscription '${subName}' updated`);
       closeSubModal();
       loadSubscriptions();
     } catch (err: any) {
+      setStatusMsg(`❌ Error: ${err}`);
+    }
+  };
+
+  const toggleSubscriptionRecorded = async (id: string, record: SubscriptionRecord, recorded: boolean) => {
+    const previous = subscriptionsMap[id] ?? record;
+    setSubscriptionsMap((current) => ({
+      ...current,
+      [id]: { ...previous, recorded },
+    }));
+    try {
+      await invoke("update_subscription", {
+        uid: userUid,
+        id,
+        name: previous.name,
+        account: previous.account,
+        amount: previous.amount,
+        dueDate: previous.dueDate,
+        memo: previous.memo,
+        period: previous.period || "monthly",
+        status: previous.status || "active",
+        recorded,
+      });
+      setStatusMsg(recorded ? `✅ ${previous.name} recorded` : `${previous.name} marked not recorded`);
+    } catch (err: any) {
+      setSubscriptionsMap((current) => ({ ...current, [id]: previous }));
       setStatusMsg(`❌ Error: ${err}`);
     }
   };
@@ -1656,6 +1687,7 @@ function App() {
                         ) : (
                           previewSubs.map(([id, sub]) => {
                             const isActive = (sub.status || "active") === "active";
+                            const recorded = !!sub.recorded;
                             return (
                               <div
                                 key={id}
@@ -1663,11 +1695,9 @@ function App() {
                                   e.stopPropagation();
                                   handleSubscriptionSelect(id, sub);
                                 }}
-                                className={`calendar-sub-badge ${isActive ? "active" : "inactive"}`}
+                                className={`calendar-sub-badge ${isActive ? "active" : "inactive"}${recorded ? " recorded" : ""}`}
                                 style={{
                                   fontSize: "0.8em",
-                                  backgroundColor: isActive ? "var(--color-purple)" : "rgba(243, 139, 168, 0.15)",
-                                  color: isActive ? "#11111b" : "var(--color-red)",
                                   padding: "2px 5px",
                                   borderRadius: "3px",
                                   cursor: "pointer",
@@ -1676,13 +1706,23 @@ function App() {
                                   textOverflow: "ellipsis",
                                   fontWeight: "bold",
                                   display: "flex",
+                                  alignItems: "center",
                                   justifyContent: "space-between",
-                                  textDecoration: isActive ? "none" : "line-through",
-                                  border: isActive ? "none" : "1px dashed var(--color-red)",
-                                  opacity: isActive ? 1 : 0.75
+                                  gap: "4px",
                                 }}
-                                title={`${sub.name} - ${sub.amount} (${isActive ? "Active" : "Inactive"})`}
+                                title={`${sub.name} - ${sub.amount} (${isActive ? "Active" : "Inactive"}${recorded ? ", recorded" : ""})`}
                               >
+                                <input
+                                  type="checkbox"
+                                  className="calendar-recorded-check"
+                                  checked={recorded}
+                                  aria-label={`Recorded ${sub.name}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  onChange={(e) => {
+                                    e.stopPropagation();
+                                    void toggleSubscriptionRecorded(id, sub, e.target.checked);
+                                  }}
+                                />
                                 <span>{sub.name}</span>
                                 <span>{sub.amount}</span>
                               </div>
@@ -2046,24 +2086,35 @@ function App() {
               <div className="calendar-day-list">
                 {expandedDaySubs.map(([id, sub]) => {
                   const isActive = (sub.status || "active") === "active";
+                  const recorded = !!sub.recorded;
                   return (
-                    <button
-                      type="button"
-                      key={id}
-                      className={`calendar-day-list-item ${isActive ? "active" : "inactive"}`}
-                      onClick={() => {
-                        const record = subscriptionsMap[id] ?? sub;
-                        setExpandedCalDay(null);
-                        handleSubscriptionSelect(id, record);
-                      }}
-                    >
-                      <span className="calendar-day-list-name">{sub.name}</span>
-                      <span className="calendar-day-list-meta">
-                        {sub.account ? `${sub.account} · ` : ""}
-                        {sub.amount}
-                        {sub.period ? ` · ${formatPeriod(sub.period)}` : ""}
-                      </span>
-                    </button>
+                    <div key={id} className="calendar-day-row">
+                      <input
+                        type="checkbox"
+                        className="calendar-recorded-check"
+                        checked={recorded}
+                        aria-label={`Recorded ${sub.name}`}
+                        onChange={(e) => {
+                          void toggleSubscriptionRecorded(id, sub, e.target.checked);
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className={`calendar-day-list-item ${isActive ? "active" : "inactive"}${recorded ? " recorded" : ""}`}
+                        onClick={() => {
+                          const record = subscriptionsMap[id] ?? sub;
+                          setExpandedCalDay(null);
+                          handleSubscriptionSelect(id, record);
+                        }}
+                      >
+                        <span className="calendar-day-list-name">{sub.name}</span>
+                        <span className="calendar-day-list-meta">
+                          {sub.account ? `${sub.account} · ` : ""}
+                          {sub.amount}
+                          {sub.period ? ` · ${formatPeriod(sub.period)}` : ""}
+                        </span>
+                      </button>
+                    </div>
                   );
                 })}
               </div>
@@ -2175,6 +2226,16 @@ function App() {
                     ariaLabel="Status"
                     onToggle={() => setSubStatus(subStatus === "active" ? "inactive" : "active")}
                   />
+                </div>
+                <div className="form-group">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={subRecorded}
+                      onChange={(e) => setSubRecorded(e.target.checked)}
+                    />
+                    Recorded
+                  </label>
                 </div>
               </div>
               <div className="form-actions" style={{ marginTop: "20px" }}>

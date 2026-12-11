@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { invoke } from "./test/mocks/tauri";
 import { sampleSubscriptions } from "./test/fixtures";
 import { activePanel, openTab, renderApp } from "./test/renderApp";
@@ -199,6 +199,84 @@ describe("Subscriptions tab", () => {
     await user.click(screen.getByRole("button", { name: /Calendar/ }));
     await user.click(screen.getByText("Netflix"));
     expect(screen.getByText("📋 Edit Subscription")).toBeInTheDocument();
+  });
+
+  it("checks off a subscription and shows the recorded calendar item in red", async () => {
+    const { user, backend } = await renderApp({
+      subscriptions: {
+        rent: {
+          name: "Rent",
+          account: "apt",
+          amount: "$1",
+          dueDate: "15th",
+          memo: "",
+          period: "monthly",
+          status: "active",
+          recorded: true,
+        },
+        power: {
+          name: "Power",
+          account: "util",
+          amount: "$2",
+          dueDate: "15th",
+          memo: "",
+          period: "monthly",
+          status: "active",
+        },
+      },
+    });
+    await openTab(user, /Subscriptions/);
+    await user.click(screen.getByRole("button", { name: /Calendar/ }));
+
+    expect(screen.getByText("Rent").closest(".calendar-sub-badge")).toHaveClass("recorded");
+    expect(screen.getByText("Power").closest(".calendar-sub-badge")).not.toHaveClass("recorded");
+
+    await user.click(screen.getByRole("checkbox", { name: "Recorded Power" }));
+    expect(screen.getByText("Power").closest(".calendar-sub-badge")).toHaveClass("recorded");
+    expect(screen.queryByText("📋 Edit Subscription")).not.toBeInTheDocument();
+    await waitFor(() => expect(backend.state.subscriptions.power.recorded).toBe(true));
+
+    await user.click(screen.getByRole("checkbox", { name: "Recorded Rent" }));
+    await waitFor(() => expect(backend.state.subscriptions.rent.recorded).toBe(false));
+    expect(screen.getByText("Rent").closest(".calendar-sub-badge")).not.toHaveClass("recorded");
+  });
+
+  it("saves recorded from the subscription editor", async () => {
+    const { user, backend } = await openSubs();
+    await user.click(screen.getByText("Netflix"));
+    const modal = screen.getByText("📋 Edit Subscription").closest(".modal-content") as HTMLElement;
+    const recorded = within(modal).getByRole("checkbox", { name: "Recorded" });
+    expect(recorded).not.toBeChecked();
+    await user.click(recorded);
+    await user.click(within(modal).getByRole("button", { name: /Update/ }));
+    expect(await screen.findByText("✅ Subscription 'Netflix' updated")).toBeInTheDocument();
+    expect(backend.state.subscriptions.s1.recorded).toBe(true);
+  });
+
+  it("keeps the previous recorded state when the calendar checkoff fails", async () => {
+    const { user, backend } = await renderApp({
+      subscriptions: {
+        power: {
+          name: "Power",
+          account: "util",
+          amount: "$2",
+          dueDate: "15th",
+          memo: "",
+          period: "monthly",
+          status: "active",
+        },
+      },
+    });
+    invoke.mockImplementation(async (cmd: string, args?: Record<string, unknown>) => {
+      if (cmd === "update_subscription") throw "locked";
+      return backend.impl(cmd, args);
+    });
+    await openTab(user, /Subscriptions/);
+    await user.click(screen.getByRole("button", { name: /Calendar/ }));
+    await user.click(screen.getByRole("checkbox", { name: "Recorded Power" }));
+    expect(await screen.findByText("❌ Error: locked")).toBeInTheDocument();
+    expect(screen.getByText("Power").closest(".calendar-sub-badge")).not.toHaveClass("recorded");
+    expect(backend.state.subscriptions.power.recorded).toBeUndefined();
   });
 
   it("handles subscription command failures", async () => {

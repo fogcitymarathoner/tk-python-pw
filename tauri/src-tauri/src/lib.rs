@@ -169,6 +169,7 @@ async fn add_subscription(
     memo: String,
     period: String,
     status: String,
+    recorded: bool,
     firebase: State<'_, FirebaseState>,
 ) -> Result<String, String> {
     if !firebase.0.is_available() {
@@ -182,6 +183,7 @@ async fn add_subscription(
         "memo": memo,
         "period": period,
         "status": status,
+        "recorded": recorded,
     });
     firebase.0.push(&format!("users/{}/subscriptions", uid), &data).await
 }
@@ -197,6 +199,7 @@ async fn update_subscription(
     memo: String,
     period: String,
     status: String,
+    recorded: bool,
     firebase: State<'_, FirebaseState>,
 ) -> Result<(), String> {
     if !firebase.0.is_available() {
@@ -210,6 +213,7 @@ async fn update_subscription(
         "memo": memo,
         "period": period,
         "status": status,
+        "recorded": recorded,
     });
     firebase.0.update(&format!("users/{}/subscriptions/{}", uid, id), &data).await
 }

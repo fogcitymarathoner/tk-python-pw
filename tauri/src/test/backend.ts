@@ -140,6 +140,7 @@ export function createBackend(seed: BackendSeed = {}) {
           memo: String(args.memo ?? ""),
           period: (args.period as SubscriptionRecord["period"]) || "monthly",
           status: (args.status as SubscriptionRecord["status"]) || "active",
+          recorded: Boolean(args.recorded),
         };
         return id;
       }
@@ -153,6 +154,7 @@ export function createBackend(seed: BackendSeed = {}) {
           memo: String(args.memo ?? ""),
           period: (args.period as SubscriptionRecord["period"]) || "monthly",
           status: (args.status as SubscriptionRecord["status"]) || "active",
+          recorded: Boolean(args.recorded),
         };
         return;
       }

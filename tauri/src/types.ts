@@ -43,6 +43,7 @@ export interface SubscriptionRecord {
   memo: string;
   period?: SubscriptionPeriod;
   status?: "active" | "inactive";
+  recorded?: boolean;
 }
 
 export type SubStatusFilter = "active" | "inactive" | "all";
