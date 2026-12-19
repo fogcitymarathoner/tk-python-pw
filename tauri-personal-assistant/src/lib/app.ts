@@ -33,6 +33,7 @@ export function renderCard(
   onRebuild: (id: string) => void,
   onAccordionToggle: (id: string, open: boolean) => void,
   onBackupDb?: (id: string) => void,
+  onBackupPayload?: (id: string) => void,
 ): HTMLElement {
   const card = document.createElement("article");
   card.className = "app-card";
@@ -52,10 +53,12 @@ export function renderCard(
       <button type="button" class="btn-stop" disabled>Stop</button>
       <button type="button" class="btn-rebuild" hidden>Rebuild</button>
       ${app.id === "wiki" ? `<button type="button" class="btn-backup-db">Backup DB</button>` : ""}
+      ${app.id === "payload-cms" ? `<button type="button" class="btn-backup-payload">Backup DB</button>` : ""}
     </div>
     ${app.id === "wiki" ? `<p class="db-backup-status" hidden></p>` : ""}
+    ${app.id === "payload-cms" ? `<p class="payload-backup-status" hidden></p><p class="docker-warning" role="alert" hidden></p>` : ""}
     <p class="error-msg" hidden></p>
-    <details class="log-accordion">
+    <details class="log-accordion" ${app.id === "payload-cms" ? "hidden" : ""}>
       <summary>Logs</summary>
       <div class="log-panels">
         <div class="log-panel">
@@ -74,6 +77,7 @@ export function renderCard(
   card.querySelector(".btn-stop")?.addEventListener("click", () => onStop(app.id));
   card.querySelector(".btn-rebuild")?.addEventListener("click", () => onRebuild(app.id));
   card.querySelector(".btn-backup-db")?.addEventListener("click", () => onBackupDb?.(app.id));
+  card.querySelector(".btn-backup-payload")?.addEventListener("click", () => onBackupPayload?.(app.id));
 
   const accordion = card.querySelector(".log-accordion") as HTMLDetailsElement;
   accordion.addEventListener("toggle", () => {
@@ -89,6 +93,8 @@ export function updateCard(card: HTMLElement, app: AppStatus, openUrl: OpenUrlFn
   const stopBtn = card.querySelector(".btn-stop") as HTMLButtonElement;
   const rebuildBtn = card.querySelector(".btn-rebuild") as HTMLButtonElement;
   const linkEl = card.querySelector(".app-link") as HTMLElement;
+  const warningEl = card.querySelector(".docker-warning") as HTMLElement | null;
+  const payloadBackupBtn = card.querySelector(".btn-backup-payload") as HTMLButtonElement | null;
 
   const badgeState = statusBadgeState(app);
   badge.textContent = badgeState.text;
@@ -98,6 +104,13 @@ export function updateCard(card: HTMLElement, app: AppStatus, openUrl: OpenUrlFn
   startBtn.disabled = buttons.startDisabled;
   startBtn.textContent = buttons.startText;
   stopBtn.disabled = buttons.stopDisabled;
+  if (warningEl) {
+    warningEl.textContent = app.warning ?? "";
+    warningEl.hidden = !app.warning;
+  }
+  if (payloadBackupBtn) {
+    payloadBackupBtn.disabled = !app.running || Boolean(app.warning);
+  }
 
   if (buttons.rebuildVisible) {
     rebuildBtn.hidden = false;
@@ -207,6 +220,7 @@ export function mountApp(options: MountAppOptions) {
                 }
               },
               (id) => void backupWikiDb(id),
+              (id) => void backupPayloadDb(id),
             );
             cardElements.set(app.id, card);
             appsContainer.appendChild(card);
@@ -242,8 +256,11 @@ export function mountApp(options: MountAppOptions) {
 
   const startApp = async (appId: string) => {
     try {
-      openAccordions.add(appId);
-      await options.invoke("start_app", { appId });
+      if (appId !== "payload-cms") openAccordions.add(appId);
+      await options.invoke(
+        appId === "payload-cms" ? "start_payload" : "start_app",
+        appId === "payload-cms" ? undefined : { appId },
+      );
       await refreshStatus();
     } catch (error) {
       showAppError(appId, String(error));
@@ -252,7 +269,10 @@ export function mountApp(options: MountAppOptions) {
 
   const stopApp = async (appId: string) => {
     try {
-      await options.invoke("stop_app", { appId });
+      await options.invoke(
+        appId === "payload-cms" ? "stop_payload" : "stop_app",
+        appId === "payload-cms" ? undefined : { appId },
+      );
       await refreshStatus();
     } catch (error) {
       showAppError(appId, String(error));
@@ -282,6 +302,28 @@ export function mountApp(options: MountAppOptions) {
 
     try {
       const path = (await options.invoke("backup_wiki_db")) as string;
+      status.textContent = `Database backup saved to ${path}`;
+    } catch (error) {
+      status.classList.add("error");
+      status.textContent = String(error);
+    } finally {
+      button.disabled = false;
+    }
+  };
+
+  const backupPayloadDb = async (appId: string) => {
+    const card = cardElements.get(appId);
+    const button = card?.querySelector(".btn-backup-payload") as HTMLButtonElement | null;
+    const status = card?.querySelector(".payload-backup-status") as HTMLElement | null;
+    if (!button || !status) return;
+
+    button.disabled = true;
+    status.hidden = false;
+    status.classList.remove("error");
+    status.textContent = "Backing up Payload database…";
+
+    try {
+      const path = (await options.invoke("backup_payload_database")) as string;
       status.textContent = `Database backup saved to ${path}`;
     } catch (error) {
       status.classList.add("error");
@@ -338,6 +380,7 @@ export function mountApp(options: MountAppOptions) {
     rebuildApp,
     backupRepo,
     backupWikiDb,
+    backupPayloadDb,
     cardElements,
     openAccordions,
     destroy() {

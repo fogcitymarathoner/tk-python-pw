@@ -5,6 +5,7 @@ export interface AppStatus {
   rebuilding: boolean;
   canRebuild: boolean;
   url?: string;
+  warning?: string;
 }
 
 export interface AppLogs {

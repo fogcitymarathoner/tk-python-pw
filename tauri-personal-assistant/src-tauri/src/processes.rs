@@ -87,6 +87,7 @@ pub struct AppStatus {
     pub rebuilding: bool,
     pub can_rebuild: bool,
     pub url: Option<String>,
+    pub warning: Option<String>,
 }
 
 #[derive(Serialize, Clone)]
@@ -123,6 +124,7 @@ const APP_DEFINITIONS: [AppDefinition; 4] = [
         name: "Gmail Filter Editor",
         url: None,
     },
+
 ];
 
 struct LogBuffer {
@@ -180,18 +182,19 @@ struct RebuildHandle {
     is_done: Arc<AtomicBool>,
 }
 
+#[derive(Clone)]
 pub struct ProcessManager {
-    children: Mutex<HashMap<AppId, Vec<Child>>>,
-    rebuilds: Mutex<HashMap<AppId, RebuildHandle>>,
-    logs: Mutex<HashMap<AppId, Arc<LogBuffer>>>,
+    children: Arc<Mutex<HashMap<AppId, Vec<Child>>>>,
+    rebuilds: Arc<Mutex<HashMap<AppId, RebuildHandle>>>,
+    logs: Arc<Mutex<HashMap<AppId, Arc<LogBuffer>>>>,
 }
 
 impl ProcessManager {
     pub fn new() -> Self {
         Self {
-            children: Mutex::new(HashMap::new()),
-            rebuilds: Mutex::new(HashMap::new()),
-            logs: Mutex::new(HashMap::new()),
+            children: Arc::new(Mutex::new(HashMap::new())),
+            rebuilds: Arc::new(Mutex::new(HashMap::new())),
+            logs: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -205,6 +208,7 @@ impl ProcessManager {
                 rebuilding: self.is_rebuilding(app.id),
                 can_rebuild: app.id.can_rebuild(),
                 url: app.url.map(str::to_string),
+                warning: None,
             })
             .collect()
     }
@@ -442,11 +446,21 @@ fn spawn_with_logs_and_completion(
     mut cmd: Command,
     logs: Arc<LogBuffer>,
 ) -> Result<(Child, Arc<AtomicUsize>), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // Output is captured in the app's log windows, so no console is needed.
+        cmd.creation_flags(0x0800_0000);
+    }
     cmd.stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
-    let mut child = cmd.spawn().map_err(|e| format!("Failed to spawn process: {e}"))?;
+    let child = cmd.spawn().map_err(|e| format!("Failed to spawn process: {e}"))?;
+    Ok(attach_process_logs(child, logs))
+}
+
+fn attach_process_logs(mut child: Child, logs: Arc<LogBuffer>) -> (Child, Arc<AtomicUsize>) {
     let output_streams_remaining = Arc::new(AtomicUsize::new(0));
 
     if let Some(stdout) = child.stdout.take() {
@@ -472,7 +486,7 @@ fn spawn_with_logs_and_completion(
         });
     }
 
-    Ok((child, output_streams_remaining))
+    (child, output_streams_remaining)
 }
 
 fn read_log_stream<R: std::io::Read>(stream: R, mut append: impl FnMut(&str)) {
@@ -485,7 +499,11 @@ fn read_log_stream<R: std::io::Read>(stream: R, mut append: impl FnMut(&str)) {
             Ok(_) => {
                 let line = String::from_utf8_lossy(&line);
                 let line = line.trim_end_matches(|character| character == '\r' || character == '\n');
-                append(&format!("{line}\n"));
+                if line.to_ascii_lowercase().contains("token=") {
+                    append("[sensitive token URL redacted]\n");
+                } else {
+                    append(&format!("{line}\n"));
+                }
             }
         }
     }
@@ -608,6 +626,7 @@ fn detect_external_running(id: AppId) -> bool {
             GMAIL_FILTER_ROOT,
         )
         .is_some(),
+
     }
 }
 
@@ -1025,4 +1044,5 @@ mod tests {
 
         let _ = manager.stop(AppId::Wiki);
     }
+
 }

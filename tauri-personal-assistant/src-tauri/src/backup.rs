@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use zip::write::SimpleFileOptions;
 use zip::ZipWriter;
 
@@ -67,6 +67,65 @@ pub fn backup_wiki_database() -> Result<String, String> {
 
     let entry_name = format!("{}.sql", sanitize_entry_name(&config.name));
     let zip_result = write_single_file_zip(&dump_path, &entry_name, &zip_path);
+    let _ = std::fs::remove_file(&dump_path);
+    zip_result.map_err(|e| format!("Failed to write {}: {e}", zip_path.display()))?;
+
+    Ok(zip_path.display().to_string())
+}
+
+pub fn backup_payload_database() -> Result<String, String> {
+    let compose_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docker/payload");
+    if !compose_dir.join("compose.yaml").is_file() {
+        return Err(format!(
+            "Payload Compose file was not found: {}",
+            compose_dir.join("compose.yaml").display()
+        ));
+    }
+
+    let stamp = Local::now().format("%Y-%m-%d_%H%M%S");
+    let dump_path = std::env::temp_dir().join(format!("payload-cms-{stamp}.sql"));
+    let zip_path = backup_destination_dir()?.join(format!("payload-cms-{stamp}.zip"));
+    let dump_file = File::create(&dump_path)
+        .map_err(|e| format!("Failed to create temporary database dump: {e}"))?;
+
+    let output = crate::payload::docker_command()
+        .args([
+            "compose",
+            "exec",
+            "-T",
+            "db",
+            "pg_dump",
+            "--no-owner",
+            "--no-privileges",
+            "-U",
+            "payload",
+            "-d",
+            "payload",
+        ])
+        .current_dir(&compose_dir)
+        .stdout(Stdio::from(dump_file))
+        .output()
+        .map_err(|error| {
+            let _ = std::fs::remove_file(&dump_path);
+            if error.kind() == std::io::ErrorKind::NotFound {
+                "Docker CLI was not found. Install Docker Desktop and ensure it is on PATH, then start Docker Desktop ."
+                    .to_string()
+            } else {
+                format!("Could not run Docker Compose: {error}")
+            }
+        })?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        let _ = std::fs::remove_file(&dump_path);
+        return Err(if stderr.is_empty() {
+            format!("Payload database backup failed with status {}", output.status)
+        } else {
+            stderr
+        });
+    }
+
+    let zip_result = write_single_file_zip(&dump_path, "payload.sql", &zip_path);
     let _ = std::fs::remove_file(&dump_path);
     zip_result.map_err(|e| format!("Failed to write {}: {e}", zip_path.display()))?;
 
