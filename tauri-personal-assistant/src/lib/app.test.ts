@@ -27,6 +27,15 @@ const gmailFilter: AppStatus = {
   canRebuild: true,
 };
 
+const payload: AppStatus = {
+  id: "payload-cms",
+  name: "Payload CMS",
+  running: false,
+  rebuilding: false,
+  canRebuild: false,
+  url: "http://localhost:3000",
+};
+
 const emptyLogs: AppLogs = { stdout: "", stderr: "" };
 
 function createBackend(initial: AppStatus[] = [wiki, personal]) {
@@ -59,10 +68,18 @@ function createBackend(initial: AppStatus[] = [wiki, personal]) {
         if (app) app.rebuilding = true;
         return;
       }
+      case "start_payload":
+      case "stop_payload": {
+        const app = apps.get("payload-cms");
+        if (app) app.running = cmd === "start_payload";
+        return;
+      }
       case "backup_repo":
         return "C:\\\\backups\\\\repo.zip";
       case "backup_wiki_db":
         return "C:\\\\backups\\\\wikijs.zip";
+      case "backup_payload_database":
+        return "C:\\\\backups\\\\payload.zip";
       default:
         throw new Error(`unknown ${cmd}`);
     }
@@ -96,6 +113,34 @@ async function mount(backend = createBackend(), extras: Record<string, unknown> 
 }
 
 describe("renderCard and updateCard", () => {
+  it("shows the Payload link and reflects Docker availability", () => {
+    const backup = jest.fn();
+    const openUrl = jest.fn();
+    const card = renderCard(payload, {}, jest.fn(), jest.fn(), jest.fn(), jest.fn(), undefined, backup);
+    const button = card.querySelector(".btn-backup-payload") as HTMLButtonElement;
+    const warning = card.querySelector(".docker-warning") as HTMLElement;
+
+    updateCard(card, { ...payload, warning: "Docker is unavailable" }, openUrl);
+    expect(card.querySelector(".status-badge")).toHaveTextContent("Docker unavailable");
+    expect(warning).toHaveTextContent("Docker is unavailable");
+    expect(warning).not.toHaveAttribute("hidden");
+    expect(card.querySelector(".btn-start")).toBeDisabled();
+    expect(card.querySelector(".btn-stop")).toBeDisabled();
+    expect(button).toBeDisabled();
+    fireEvent.click(card.querySelector(".open-link") as HTMLElement);
+    expect(openUrl).toHaveBeenCalledWith(payload.url);
+
+    updateCard(card, { ...payload, running: true }, openUrl);
+    expect(warning).toHaveAttribute("hidden");
+    expect(warning).toBeEmptyDOMElement();
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    expect(backup).toHaveBeenCalledWith("payload-cms");
+
+    const noCallback = renderCard(payload, {}, jest.fn(), jest.fn(), jest.fn(), jest.fn());
+    expect(() => fireEvent.click(noCallback.querySelector(".btn-backup-payload") as HTMLElement)).not.toThrow();
+  });
+
   it("renders an icon when one is provided and omits it otherwise", () => {
     const withIcon = renderCard(wiki, { wiki: "/wiki.ico" }, jest.fn(), jest.fn(), jest.fn(), jest.fn());
     expect(withIcon.querySelector("img.app-icon")).toHaveAttribute("src", "/wiki.ico");
@@ -214,6 +259,79 @@ describe("updateLogs and showError", () => {
 });
 
 describe("mountApp", () => {
+  it("starts, stops, and backs up Payload using its dedicated commands", async () => {
+    const backend = createBackend([wiki, payload]);
+    const { controller } = await mount(backend);
+    const card = controller.cardElements.get("payload-cms") as HTMLElement;
+    const backup = card.querySelector(".btn-backup-payload") as HTMLButtonElement;
+    const status = card.querySelector(".payload-backup-status") as HTMLElement;
+
+    expect(backup).toBeDisabled();
+    fireEvent.click(card.querySelector(".btn-start") as HTMLElement);
+    await waitFor(() => expect(backup).toBeEnabled());
+    expect(backend.invoke).toHaveBeenCalledWith("start_payload", undefined);
+    expect(controller.openAccordions.has("payload-cms")).toBe(false);
+
+    fireEvent.click(backup);
+    await waitFor(() => expect(status).toHaveTextContent(/Database backup saved to .*payload.zip/));
+    expect(backend.invoke).toHaveBeenCalledWith("backup_payload_database");
+    expect(backup).toBeEnabled();
+
+    backend.fail.set("backup_payload_database", "backup failed");
+    fireEvent.click(backup);
+    await waitFor(() => expect(status).toHaveTextContent("backup failed"));
+    expect(status).toHaveClass("error");
+    expect(backup).toBeEnabled();
+
+    backend.fail.delete("backup_payload_database");
+    fireEvent.click(backup);
+    await waitFor(() => expect(status).not.toHaveClass("error"));
+    await waitFor(() => expect(backup).toBeEnabled());
+    fireEvent.click(card.querySelector(".btn-stop") as HTMLElement);
+    await waitFor(() => expect(backup).toBeDisabled());
+    expect(backend.invoke).toHaveBeenCalledWith("stop_payload", undefined);
+    controller.destroy();
+  });
+
+  it("skips database backups when their card or controls are missing", async () => {
+    const { controller, backend } = await mount();
+    await controller.backupPayloadDb("missing");
+    await controller.backupPayloadDb("wiki");
+    await controller.backupWikiDb("missing");
+    await controller.backupWikiDb("personal-data");
+    expect(backend.invoke).not.toHaveBeenCalledWith("backup_payload_database");
+    expect(backend.invoke).not.toHaveBeenCalledWith("backup_wiki_db");
+    controller.destroy();
+  });
+
+  it("refreshes on focus and visible documents, then removes its listeners", async () => {
+    const { controller, backend } = await mount();
+    const visibility = jest.spyOn(document, "visibilityState", "get");
+    const count = () => backend.invoke.mock.calls.filter(([cmd]) => cmd === "get_all_status").length;
+    try {
+      const initial = count();
+      visibility.mockReturnValue("hidden");
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(count()).toBe(initial);
+      visibility.mockReturnValue("visible");
+      document.dispatchEvent(new Event("visibilitychange"));
+      await waitFor(() => expect(count()).toBeGreaterThan(initial));
+      await controller.refreshStatus();
+      const afterVisible = count();
+      window.dispatchEvent(new Event("focus"));
+      await waitFor(() => expect(count()).toBeGreaterThan(afterVisible));
+      await controller.refreshStatus();
+      controller.destroy();
+      const afterDestroy = count();
+      document.dispatchEvent(new Event("visibilitychange"));
+      window.dispatchEvent(new Event("focus"));
+      expect(count()).toBe(afterDestroy);
+    } finally {
+      visibility.mockRestore();
+      controller.destroy();
+    }
+  });
+
   it("renders cards, starts, stops, and rebuilds apps", async () => {
     const { backend } = await mount();
     expect(screen.getByText("Personal Data App")).toBeInTheDocument();

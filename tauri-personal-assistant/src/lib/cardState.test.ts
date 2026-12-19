@@ -16,6 +16,13 @@ const app = (overrides: Partial<AppStatus> = {}): AppStatus => ({
 });
 
 describe("statusBadgeState", () => {
+  it("prioritizes Docker warnings over other states", () => {
+    expect(statusBadgeState(app({ id: "payload-cms", warning: "Docker unavailable", rebuilding: true }))).toEqual({
+      text: "Docker unavailable",
+      className: "status-badge unavailable",
+    });
+  });
+
   it("marks a rebuild in progress", () => {
     expect(statusBadgeState(app({ rebuilding: true, running: true }))).toEqual({
       text: "Rebuilding",
@@ -39,6 +46,13 @@ describe("statusBadgeState", () => {
 });
 
 describe("actionButtonState", () => {
+  it("disables Payload controls while Docker is unavailable", () => {
+    const state = actionButtonState(app({ id: "payload-cms", running: true, warning: "Docker unavailable" }));
+    expect(state.startDisabled).toBe(true);
+    expect(state.stopDisabled).toBe(true);
+    expect(actionButtonState(app({ id: "payload-cms" })).startDisabled).toBe(false);
+  });
+
   it("disables start while running or rebuilding", () => {
     expect(actionButtonState(app({ running: true })).startDisabled).toBe(true);
     expect(actionButtonState(app({ running: true })).startText).toBe("Start");
@@ -78,6 +92,14 @@ describe("actionButtonState", () => {
 });
 
 describe("formatAppLink", () => {
+  it("keeps the Payload link available while stopped", () => {
+    expect(formatAppLink(app({ id: "payload-cms", url: "http://localhost:3000" }))).toEqual({
+      mode: "link",
+      text: "http://localhost:3000",
+    });
+    expect(formatAppLink(app({ id: "payload-cms" }))).toEqual({ mode: "empty", text: "" });
+  });
+
   it("renders a live link only while running with a url", () => {
     expect(formatAppLink(app({ running: true, url: "http://localhost:8899" }))).toEqual({
       mode: "link",
