@@ -25,9 +25,10 @@ function backend(content = SAMPLE_XML, extras: Record<string, unknown> = {}) {
         return extras.readContent ?? content;
       case "write_filters_file":
       case "write_filters_to_path":
-      case "write_report_file":
       case "set_window_title":
         return;
+      case "write_report_file":
+        return extras.reportPath ?? "C:\\\\data\\\\filter_report.txt";
       case "select_filters_file":
         return "selectPath" in extras ? extras.selectPath : "C:\\\\data\\\\custom.xml";
       case "select_save_path":
@@ -327,6 +328,23 @@ describe("App editing and file actions", () => {
       expect.objectContaining({ content: expect.stringContaining("Filter #1") }),
     );
     expectStatus(/report copied to clipboard/);
+    expect(await screen.findByText("Report saved")).toBeInTheDocument();
+    expect(screen.getByText(/Find the report at:.*filter_report\.txt/)).toBeInTheDocument();
+  });
+
+  it("shows a toast with the report file location after Copy Report", async () => {
+    const { user } = await renderTauri(SAMPLE_XML, {
+      reportPath: "C:\\Users\\marc\\Documents\\filter_report.txt",
+    });
+    await user.click(screen.getByRole("button", { name: /Copy Report/ }));
+    expect(invoke).toHaveBeenCalledWith(
+      "write_report_file",
+      expect.objectContaining({ content: expect.any(String) }),
+    );
+    expect(await screen.findByText("Report saved")).toBeInTheDocument();
+    expect(
+      screen.getByText("Copied to clipboard. Find the report at: C:\\Users\\marc\\Documents\\filter_report.txt"),
+    ).toBeInTheDocument();
   });
 
   it("handles cancelled file dialogs and save failures", async () => {
@@ -396,6 +414,10 @@ describe("App editing and file actions", () => {
     });
     await user.click(screen.getByRole("button", { name: /Copy Report/ }));
     await expectStatusSoon(/report copied to clipboard/);
+    expect(await screen.findByText("Report copied")).toBeInTheDocument();
+    expect(
+      screen.getByText("Copied to clipboard, but the report file could not be saved."),
+    ).toBeInTheDocument();
   });
 
   it("supports browser upload, download, and pointer reorder", async () => {
@@ -421,6 +443,10 @@ describe("App editing and file actions", () => {
     await user.click(screen.getByRole("button", { name: /Done/ }));
     await user.click(screen.getByRole("button", { name: /Save As/ }));
     await user.click(screen.getByRole("button", { name: /Copy Report/ }));
+    expect(await screen.findByText("Report saved")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Find the report as filter_report.txt in your Downloads folder/),
+    ).toBeInTheDocument();
     clickSpy.mockRestore();
 
     fireEvent.pointerDown(filterCard(1));

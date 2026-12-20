@@ -118,6 +118,7 @@ export default function App() {
   
   // Toast notifications for explicit saves
   const [showToast, setShowToast] = useState(false);
+  const [toastTitle, setToastTitle] = useState("Notification");
   const [toastMsg, setToastMsg] = useState("");
 
   // Drag and drop state (Pointer-based)
@@ -433,6 +434,7 @@ export default function App() {
           localStorage.setItem("tauri_email_filters_saved_xml_norm", norm);
           setStatus("saved");
           setStatusMsg(`Successfully saved ${getFileName(currentFilePath)}! (Backup created)`);
+          setToastTitle("Notification");
           setToastMsg(`Written to ${getFileName(currentFilePath)} and backed up!`);
         } else {
           await invoke("write_filters_file", { content: serialized });
@@ -440,6 +442,7 @@ export default function App() {
           localStorage.setItem("tauri_email_filters_saved_xml_norm", norm);
           setStatus("saved");
           setStatusMsg("Successfully saved mailFilters.xml! (Backup created)");
+          setToastTitle("Notification");
           setToastMsg("Written to mailFilters.xml and backed up as mailFilters.xml.bak!");
         }
         setShowToast(true);
@@ -474,6 +477,7 @@ export default function App() {
         localStorage.setItem("tauri_email_filters_saved_xml_norm", norm);
         setStatus("saved");
         setStatusMsg("File downloaded successfully!");
+        setToastTitle("Notification");
         setToastMsg("Filter file downloaded successfully to your machine!");
         setShowToast(true);
         setTimeout(() => setShowToast(false), 4000);
@@ -487,6 +491,7 @@ export default function App() {
       setStatus("error");
       const errMsg = typeof err === "string" ? err : err?.message || String(err);
       setStatusMsg(`Failed to save: ${errMsg}`);
+      setToastTitle("Notification");
       setToastMsg(`Failed to save: ${errMsg}`);
       setShowToast(true);
       setTimeout(() => setShowToast(false), 5000);
@@ -575,6 +580,7 @@ export default function App() {
         setCurrentFilePath(savePath);
         setStatus("saved");
         setStatusMsg(`Successfully saved as ${getFileName(savePath)}!`);
+        setToastTitle("Notification");
         setToastMsg(`Saved to ${getFileName(savePath)}!`);
         setShowToast(true);
         setTimeout(() => setShowToast(false), 4000);
@@ -607,6 +613,7 @@ export default function App() {
         localStorage.setItem("tauri_email_filters_saved_xml_norm", norm);
         setStatus("saved");
         setStatusMsg("File downloaded successfully!");
+        setToastTitle("Notification");
         setToastMsg("Filter file downloaded successfully!");
         setShowToast(true);
         setTimeout(() => setShowToast(false), 4000);
@@ -620,31 +627,36 @@ export default function App() {
       setStatus("error");
       const errMsg = typeof err === "string" ? err : err?.message || String(err);
       setStatusMsg(`Failed to save: ${errMsg}`);
+      setToastTitle("Notification");
       setToastMsg(`Save failed: ${errMsg}`);
       setShowToast(true);
       setTimeout(() => setShowToast(false), 5000);
     }
   };
 
-  // Human-readable Gmail report exporter & clipboard copy (without pop-ups, reports in status bar)
+  const showTimedToast = (title: string, message: string, durationMs = 6000) => {
+    setToastTitle(title);
+    setToastMsg(message);
+    setShowToast(true);
+    setTimeout(() => setShowToast(false), durationMs);
+  };
+
+  // Human-readable Gmail report exporter: clipboard copy, file write, and location toast
   const handleGenerateReport = async () => {
     const report = buildFilterReport(entries);
 
-    // Natively copy to clipboard with 0 pop-ups/toast interruptions
     try {
       await navigator.clipboard.writeText(report);
     } catch (err) {
       console.error("Failed to copy report to clipboard:", err);
     }
 
-    // Save current status to restore after a brief interval
     const prevStatus = status;
     const prevMsg = statusMsg;
 
     setStatus("saved");
     setStatusMsg("✓ Human-readable report copied to clipboard & saved as filter_report.txt!");
 
-    // Restore original workspace status after 3 seconds
     setTimeout(() => {
       setStatus(prevStatus);
       setStatusMsg(prevMsg);
@@ -652,9 +664,13 @@ export default function App() {
 
     try {
       if (isTauriApp) {
-        await invoke("write_report_file", { content: report });
+        const savedPath = await invoke<string>("write_report_file", { content: report });
+        const location = savedPath?.trim() || "filter_report.txt next to the app";
+        showTimedToast(
+          "Report saved",
+          `Copied to clipboard. Find the report at: ${location}`,
+        );
       } else {
-        // Fallback file download for browser
         const blob = new Blob([report], { type: "text/plain" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -664,9 +680,18 @@ export default function App() {
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
+        showTimedToast(
+          "Report saved",
+          "Copied to clipboard. Find the report as filter_report.txt in your Downloads folder.",
+        );
       }
     } catch (err: any) {
       console.error("Failed to write report file:", err);
+      showTimedToast(
+        "Report copied",
+        "Copied to clipboard, but the report file could not be saved.",
+        5000,
+      );
     }
   };
 
@@ -1485,12 +1510,12 @@ export default function App() {
         </div>
       )}
 
-      {/* Floating Save/Copy Confirmation Toast Notification (For XML saves only) */}
+      {/* Floating confirmation toast for saves and report export */}
       {showToast && (
         <div className="toast-notification">
           <div className="toast-header">
             <span className="toast-icon">✅</span>
-            <h4>Notification</h4>
+            <h4>{toastTitle}</h4>
           </div>
           <p className="toast-msg">{toastMsg}</p>
         </div>

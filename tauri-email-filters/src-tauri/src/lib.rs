@@ -255,9 +255,10 @@ fn write_filters_file(content: String) -> Result<(), String> {
 
 // Command to save the human-readable text report natively to filter_report.txt.
 #[tauri::command]
-fn write_report_file(content: String) -> Result<(), String> {
+fn write_report_file(content: String) -> Result<String, String> {
     let path = get_project_path("filter_report.txt")?;
-    fs::write(&path, content).map_err(|e| format!("Failed to write report: {}", e))
+    fs::write(&path, content).map_err(|e| format!("Failed to write report: {}", e))?;
+    Ok(path.to_string_lossy().into_owned())
 }
 
 // Command to open a file dialog and select an XML file.

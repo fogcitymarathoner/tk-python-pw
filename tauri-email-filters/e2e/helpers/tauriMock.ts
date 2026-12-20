@@ -56,6 +56,7 @@ export function installTauriMock() {
           xml = String(args.content ?? xml);
           return;
         case "write_report_file":
+          return "C:\\\\data\\\\filter_report.txt";
         case "set_window_title":
           return;
         case "select_filters_file":

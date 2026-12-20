@@ -25,7 +25,8 @@ test("edits a filter, searches, and toggles compact sort", async ({ page }) => {
   await expect(page.getByText("From: team@corp.com")).toHaveCount(0);
   await expect(page.getByText("Subj: Invoice 2026")).toBeVisible();
   await page.getByTitle("Clear search").click();
-  await expect(page.getByText("Recent searches")).toBeVisible();
+  await expect(page.getByTestId("recent-searches")).toBeVisible();
+  await expect(page.getByText("Recent searches", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Recent search: invoice" }).click();
   await expect(page.getByPlaceholder(/Search filters/)).toHaveValue("invoice");
   await page.getByTitle("Clear search").click();
@@ -77,6 +78,8 @@ test("saves changes, saves as, and copies a report", async ({ page }) => {
 
   await page.getByRole("button", { name: /Copy Report/ }).click();
   await expect(page.locator(".status-badge")).toContainText("report copied to clipboard");
+  await expect(page.locator(".toast-notification")).toContainText("Report saved");
+  await expect(page.locator(".toast-notification")).toContainText("Find the report at");
 });
 
 test("opens a custom file", async ({ page }) => {

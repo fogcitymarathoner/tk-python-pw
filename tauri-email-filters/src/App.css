@@ -867,7 +867,7 @@ body {
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
   border: 1px solid #388bfd;
   z-index: 9999;
-  max-width: 380px;
+  max-width: 460px;
   animation: toast-slide-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
