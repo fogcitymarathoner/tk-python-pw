@@ -10,7 +10,11 @@ export async function renderApp(seed: BackendSeed = {}) {
   const user = userEvent.setup();
   const view = render(<App />);
   await waitFor(() => {
-    expect(invoke).toHaveBeenCalledWith("get_categories", expect.any(Object));
+    const commands = invoke.mock.calls.map(([command]) => command);
+    const readyCommands = seed.passwords
+      ? ["load_passwords"]
+      : ["get_categories", "get_expenses_with_categories"];
+    expect(readyCommands.some((command) => commands.includes(command))).toBe(true);
   });
   return { user, backend, ...view };
 }

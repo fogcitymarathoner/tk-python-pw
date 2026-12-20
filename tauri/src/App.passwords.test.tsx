@@ -58,11 +58,11 @@ describe("Passwords tab", () => {
     const modal = screen.getByText("🔑 Add Password").closest(".modal-content") as HTMLElement;
     const inputs = within(modal).getAllByRole("textbox");
     await user.type(inputs[0], "Bank");
-    await user.type(inputs[1], "checking");
+    await user.type(within(modal).getByRole("combobox", { name: "Account:" }), "checking");
     await user.click(within(modal).getByLabelText("14"));
     await user.click(within(modal).getByRole("button", { name: /Generate/ }));
-    expect((inputs[2] as HTMLInputElement).value).toHaveLength(14);
-    await user.type(inputs[3], "vault");
+    expect((inputs[1] as HTMLInputElement).value).toHaveLength(14);
+    await user.type(inputs[2], "vault");
 
     fireEvent.click(within(modal).getByRole("button", { name: /Copy/ }));
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalled());
@@ -72,6 +72,33 @@ describe("Passwords tab", () => {
     expect(await screen.findByText("✅ Password added")).toBeInTheDocument();
     expect(Object.values(backend.state.passwords).some((p) => p.vendor === "Bank")).toBe(true);
     expect(screen.queryByText("🔑 Add Password")).not.toBeInTheDocument();
+  });
+
+  it("suggests frequent saved account names and supports keyboard selection", async () => {
+    const { user } = await renderApp({
+      passwords: {
+        one: { vendor: "First", account: "marc@example.com", pw: "secret", memo: "" },
+        two: { vendor: "Second", account: "MARC@example.com", pw: "secret", memo: "" },
+        three: { vendor: "Third", account: "maria@example.com", pw: "other-secret", memo: "" },
+      },
+    });
+    await openTab(user, /Passwords/);
+    await user.click(screen.getByRole("button", { name: /Add Password/ }));
+
+    const modal = screen.getByText("🔑 Add Password").closest(".modal-content") as HTMLElement;
+    const account = within(modal).getByRole("combobox", { name: "Account:" });
+    await user.type(account, "mar");
+
+    const options = within(modal).getAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([
+      "marc@example.com2",
+      "maria@example.com1",
+    ]);
+    expect(within(modal).queryByText("secret", { exact: true })).not.toBeInTheDocument();
+
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(account).toHaveValue("marc@example.com");
+    expect(within(modal).queryByRole("listbox")).not.toBeInTheDocument();
   });
 
   it("closes the add modal from the overlay and cancel button", async () => {

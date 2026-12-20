@@ -886,13 +886,24 @@ tr.selected {
 }
 
 .suggestion-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   padding: 6px 12px;
   cursor: pointer;
 }
 
-.suggestion-item:hover {
+.suggestion-item:hover,
+.suggestion-item[aria-selected="true"] {
   background-color: var(--bg-active);
   color: var(--color-purple);
+}
+
+.suggestion-frequency {
+  color: var(--text-muted);
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Modal Styles */

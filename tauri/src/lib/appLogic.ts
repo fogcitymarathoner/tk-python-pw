@@ -101,6 +101,38 @@ export function passwordMatchesSearch(record: PasswordRecord, term: string): boo
   );
 }
 
+export function rankAccountSuggestions(
+  accountNames: readonly string[],
+  prefix = "",
+  limit = 6,
+): { account: string; count: number }[] {
+  const normalizedPrefix = prefix.trim().toLocaleLowerCase();
+  const counts = new Map<string, { account: string; count: number }>();
+
+  for (const rawAccount of accountNames) {
+    const account = rawAccount.trim();
+    if (!account) continue;
+
+    const key = account.toLocaleLowerCase();
+    const current = counts.get(key);
+    if (current) current.count += 1;
+    else counts.set(key, { account, count: 1 });
+  }
+
+  return [...counts.values()]
+    .filter(({ account }) => {
+      const normalized = account.toLocaleLowerCase();
+      return (!normalizedPrefix || normalized.startsWith(normalizedPrefix)) &&
+        normalized !== normalizedPrefix;
+    })
+    .sort(
+      (left, right) =>
+        right.count - left.count ||
+        left.account.localeCompare(right.account, undefined, { sensitivity: "base" }),
+    )
+    .slice(0, Math.max(0, limit));
+}
+
 export function filterAndSortPasswords(
   passwordsMap: Record<string, PasswordRecord>,
   pwSearch: string,

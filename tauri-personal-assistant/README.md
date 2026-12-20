@@ -23,6 +23,10 @@ On Windows, run `npm run build:desktop` to build and deploy the app to `%LOCALAP
 
 Use the deployed copy for launching. Builds produced in a sandboxed workspace can inherit a Low integrity label, which can prevent WebView2 from starting. The deployment copies the build into the normal per-user installation directory and verifies its hash. Local builds remain unsigned and may trigger SmartScreen. Keep Defender enabled.
 
+## Python REPLs
+
+The **Python 3.11 REPL** and **Python 3.13 REPL** buttons open a new interactive console in `C:\Users\marc`. They run `C:\Users\marc\AppData\Local\Programs\Python\Python311\python.exe` and `C:\Users\marc\AppData\Local\Programs\Python\Python313\python.exe` respectively. Closing the assistant leaves the REPLs open.
+
 ## Recommended IDE Setup
 
 - [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)

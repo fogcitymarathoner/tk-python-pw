@@ -15,6 +15,7 @@ import {
   parseDueDateToNumber,
   parseDueMonthName,
   passwordMatchesSearch,
+  rankAccountSuggestions,
   periodUsesDueMonth,
   sortExpenses,
   sortVendorsCaseInsensitive,
@@ -151,6 +152,63 @@ describe("password helpers", () => {
     const desc = filterAndSortPasswords(map, "", false);
     expect(desc[0][1].vendor).toBe("Zebra");
     expect(filterAndSortPasswords(map, "design", true)).toHaveLength(1);
+  });
+});
+
+describe("rankAccountSuggestions", () => {
+  it("deduplicates account names case-insensitively and ranks by frequency", () => {
+    expect(
+      rankAccountSuggestions([
+        "clseller@sfgeek.net",
+        "other@example.com",
+        "CLSELLER@sfgeek.net ",
+        "work@example.com",
+        "other@example.com",
+        "  ",
+      ]),
+    ).toEqual([
+      { account: "clseller@sfgeek.net", count: 2 },
+      { account: "other@example.com", count: 2 },
+      { account: "work@example.com", count: 1 },
+    ]);
+  });
+
+  it("filters by a case-insensitive prefix and omits an exact match", () => {
+    expect(
+      rankAccountSuggestions(
+        [
+          "clseller@sfgeek.net",
+          "clseller@sfgeek.net",
+          "claire@example.com",
+          "claire@example.com",
+          "claire@example.com",
+          "marc@example.com",
+        ],
+        "  CL ",
+      ),
+    ).toEqual([
+      { account: "claire@example.com", count: 3 },
+      { account: "clseller@sfgeek.net", count: 2 },
+    ]);
+
+    expect(
+      rankAccountSuggestions(["clseller@sfgeek.net", "claire@example.com"], "clseller@sfgeek.net"),
+    ).toEqual([]);
+  });
+
+  it("limits the number of returned suggestions", () => {
+    expect(
+      rankAccountSuggestions(
+        ["one", "two", "three"],
+        "",
+        2,
+      ).map(({ account }) => account),
+    ).toEqual(["one", "three"]);
+  });
+
+  it("returns no suggestions for a nonmatching prefix or a zero limit", () => {
+    expect(rankAccountSuggestions(["clseller@sfgeek.net"], "xyz")).toEqual([]);
+    expect(rankAccountSuggestions(["clseller@sfgeek.net"], "", 0)).toEqual([]);
   });
 });
 

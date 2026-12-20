@@ -1,6 +1,7 @@
 mod backup;
 mod payload;
 mod processes;
+mod repl;
 use std::io::Write;
 use std::path::PathBuf;
 
@@ -134,6 +135,11 @@ async fn backup_payload_database() -> Result<String, String> {
         .map_err(|e| e.to_string())?
 }
 
+#[tauri::command]
+fn start_python_repl(version: String) -> Result<(), String> {
+    repl::start(&version)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let _ = log::set_logger(&STARTUP_LOGGER);
@@ -222,7 +228,8 @@ pub fn run() {
             backup_wiki_db,
             start_payload,
             stop_payload,
-            backup_payload_database
+            backup_payload_database,
+            start_python_repl
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {

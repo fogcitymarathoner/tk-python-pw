@@ -37,6 +37,70 @@ body {
   gap: 1rem;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.backup-help {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.backup-help-trigger {
+  display: inline-grid;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  padding: 0;
+  border: 1px solid #9aa0a6;
+  border-radius: 50%;
+  color: #c5c9ce;
+  background: transparent;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: help;
+}
+
+.backup-help-trigger:hover,
+.backup-help-trigger:focus-visible {
+  color: #fff;
+  border-color: #fff;
+}
+
+.backup-help-tooltip {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 0.55rem);
+  right: 0;
+  width: min(19rem, calc(100vw - 3rem));
+  padding: 0.7rem 0.8rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  color: #e8eaed;
+  background: #252a34;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.backup-help:hover .backup-help-tooltip,
+.backup-help:focus-within .backup-help-tooltip {
+  visibility: visible;
+  opacity: 1;
+}
+
 .btn-backup,
 .btn-backup-db,
 .btn-backup-payload {
@@ -51,7 +115,18 @@ body {
   background: #7b3fb0;
 }
 
+.btn-repl {
+  color: #fff;
+  background: #0f766e;
+  flex-shrink: 0;
+}
+
+.btn-repl:hover:not(:disabled) {
+  background: #115e59;
+}
+
 .backup-status,
+.repl-status,
 .db-backup-status,
 .payload-backup-status {
   margin: 0.75rem 0 0;
@@ -61,6 +136,7 @@ body {
 }
 
 .backup-status.error,
+.repl-status.error,
 .db-backup-status.error,
 .payload-backup-status.error {
   color: #f28b82;

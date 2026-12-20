@@ -354,8 +354,36 @@ export function mountApp(options: MountAppOptions) {
     }
   };
 
+  const startPythonRepl = async (version: string) => {
+    const button = doc.querySelector(
+      `.btn-repl[data-python-version="${version}"]`,
+    ) as HTMLButtonElement | null;
+    const status = doc.querySelector("#repl-status") as HTMLElement | null;
+    if (!button || !status) return;
+
+    button.disabled = true;
+    status.hidden = false;
+    status.classList.remove("error");
+    status.textContent = `Opening Python ${version} REPL…`;
+
+    try {
+      await options.invoke("start_python_repl", { version });
+      status.textContent = `Python ${version} REPL opened in a new window.`;
+    } catch (error) {
+      status.classList.add("error");
+      status.textContent = String(error);
+    } finally {
+      button.disabled = false;
+    }
+  };
+
   doc.querySelector("#btn-backup")?.addEventListener("click", () => {
     void backupRepo();
+  });
+  doc.querySelectorAll<HTMLButtonElement>(".btn-repl[data-python-version]").forEach((button) => {
+    button.addEventListener("click", () => {
+      void startPythonRepl(button.dataset.pythonVersion ?? "");
+    });
   });
 
   const refreshOnFocus = () => void refreshStatus();
@@ -381,6 +409,7 @@ export function mountApp(options: MountAppOptions) {
     backupRepo,
     backupWikiDb,
     backupPayloadDb,
+    startPythonRepl,
     cardElements,
     openAccordions,
     destroy() {

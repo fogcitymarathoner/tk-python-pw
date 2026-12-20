@@ -38,12 +38,12 @@ pub fn create_backup() -> Result<String, String> {
     let stamp = Local::now().format("%Y-%m-%d_%H%M%S");
     let zip_path = dest_dir.join(format!("{folder_name}-{stamp}.zip"));
 
-    let files = list_non_ignored_files(source)?;
+    let files = list_non_ignored_files(&source)?;
     if files.is_empty() {
         return Err("No files to back up (git ls-files returned nothing)".to_string());
     }
 
-    write_zip(source, folder_name, &files, &zip_path)
+    write_zip(&source, folder_name, &files, &zip_path)
         .map_err(|e| format!("Failed to write {}: {e}", zip_path.display()))?;
 
     Ok(zip_path.display().to_string())

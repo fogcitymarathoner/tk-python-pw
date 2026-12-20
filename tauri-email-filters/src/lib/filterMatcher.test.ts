@@ -20,6 +20,15 @@ describe("filterMatcher query parsing", () => {
     expect(clause[1]).toEqual([{ text: "ebay", isNegative: false }]);
     expect(clause[2]).toEqual([{ text: "godaddy", isNegative: false }]);
   });
+
+  it("ignores empty clauses and blank phrases and handles case-insensitive matching", () => {
+    expect(parseQueryClause("  ")).toEqual([]);
+    expect(parseQueryClause('"" MiXeD')).toEqual([[{ text: "mixed", isNegative: false }]]);
+    expect(testClause("Mixed case text", parseQueryClause("mixed"))).toBe(true);
+    expect(testClause("Mixed case text", parseQueryClause("-missing"))).toBe(true);
+    expect(testClause("Mixed case text", parseQueryClause("-mixed"))).toBe(false);
+    expect(testClause("anything", [])).toBe(true);
+  });
 });
 
 describe("filterMatcher evaluateFilter", () => {
@@ -52,6 +61,40 @@ describe("filterMatcher evaluateFilter", () => {
     const res = evaluateFilter(filter, sampleEml);
     expect(res.matched).toBe(true);
     expect(res.reasons).toHaveLength(2);
+  });
+
+  it("rejects a blank filter and independently checks every configured field", () => {
+    expect(evaluateFilter(baseFilter, sampleEml)).toEqual({ matched: false, reasons: [] });
+    expect(
+      evaluateFilter({ ...baseFilter, properties: { from: "no-match" } }, sampleEml),
+    ).toEqual({ matched: false, reasons: [] });
+    expect(
+      evaluateFilter({ ...baseFilter, properties: { to: "no-match" } }, sampleEml),
+    ).toEqual({ matched: false, reasons: [] });
+    expect(
+      evaluateFilter({ ...baseFilter, properties: { subject: "no-match" } }, sampleEml),
+    ).toEqual({ matched: false, reasons: [] });
+    expect(
+      evaluateFilter({ ...baseFilter, properties: { hasTheWord: "no-match" } }, sampleEml),
+    ).toEqual({ matched: false, reasons: [] });
+  });
+
+  it("evaluates all positive fields and ignores negative-only exclusions", () => {
+    const result = evaluateFilter(
+      {
+        ...baseFilter,
+        properties: {
+          from: "ebay",
+          to: "team@rocketsredglare.com",
+          subject: "order",
+          hasTheWord: "tracking",
+          doesNotHaveTheWord: "-forbidden",
+        },
+      },
+      sampleEml,
+    );
+    expect(result.matched).toBe(true);
+    expect(result.reasons).toHaveLength(5);
   });
 
   it("fails when negative exclusion matches", () => {

@@ -80,6 +80,8 @@ function createBackend(initial: AppStatus[] = [wiki, personal]) {
         return "C:\\\\backups\\\\wikijs.zip";
       case "backup_payload_database":
         return "C:\\\\backups\\\\payload.zip";
+      case "start_python_repl":
+        return;
       default:
         throw new Error(`unknown ${cmd}`);
     }
@@ -393,7 +395,7 @@ describe("mountApp", () => {
     accordion.dispatchEvent(new Event("toggle"));
     await controller.refreshStatus();
     expect((wikiCard.querySelector(".log-accordion") as HTMLDetailsElement).open).toBe(false);
-    expect(document.querySelectorAll(".app-card")).toHaveLength(2);
+    expect(document.querySelectorAll(".app-card[data-app-id]")).toHaveLength(2);
   });
 
   it("surfaces start, stop, and rebuild errors", async () => {
@@ -450,6 +452,52 @@ describe("mountApp", () => {
       expect(screen.getByText("disk full")).toBeInTheDocument();
     });
     expect(document.querySelector("#backup-status")).toHaveClass("error");
+  });
+
+  it("starts both Python REPLs and reports their status", async () => {
+    const { backend } = await mount();
+    const status = document.querySelector("#repl-status") as HTMLElement;
+
+    fireEvent.click(screen.getByRole("button", { name: "Start Python 3.11 REPL" }));
+    await waitFor(() => {
+      expect(status).toHaveTextContent("Python 3.11 REPL opened in a new window.");
+    });
+    expect(backend.invoke).toHaveBeenCalledWith("start_python_repl", { version: "3.11" });
+    expect(screen.getByRole("button", { name: "Start Python 3.11 REPL" })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start Python 3.13 REPL" }));
+    await waitFor(() => {
+      expect(status).toHaveTextContent("Python 3.13 REPL opened in a new window.");
+    });
+    expect(backend.invoke).toHaveBeenCalledWith("start_python_repl", { version: "3.13" });
+    expect(status).not.toHaveAttribute("hidden");
+  });
+
+  it("reports a Python REPL start error", async () => {
+    const backend = createBackend();
+    backend.fail.set("start_python_repl", "Python 3.11 was not found");
+    const { controller } = await mount(backend);
+
+    await controller.startPythonRepl("3.11");
+
+    expect(document.querySelector("#repl-status")).toHaveTextContent("Python 3.11 was not found");
+    expect(document.querySelector("#repl-status")).toHaveClass("error");
+    expect(screen.getByRole("button", { name: "Start Python 3.11 REPL" })).toBeEnabled();
+  });
+
+  it("skips Python REPL startup when its controls are missing", async () => {
+    document.body.innerHTML = `<section id="apps"></section>`;
+    const backend = createBackend();
+    const controller = mountApp({
+      invoke: backend.invoke,
+      openUrl: backend.openUrl,
+      refreshIntervalMs: 0,
+    });
+
+    await controller.startPythonRepl("3.11");
+
+    expect(backend.invoke).not.toHaveBeenCalledWith("start_python_repl", { version: "3.11" });
+    controller.destroy();
   });
 
   it("skips backup when the header controls are missing", async () => {

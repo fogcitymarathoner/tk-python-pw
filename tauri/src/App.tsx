@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type MouseEvent as ReactMouseEvent } from "react";
+import { useState, useEffect, useMemo, useRef, type MouseEvent as ReactMouseEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
   useTable,
@@ -27,6 +27,7 @@ import {
   getOrdinalDay,
   createPassword,
   filterAndSortPasswords,
+  rankAccountSuggestions,
   filterAndSortSubscriptions,
   getSubsForDay as findSubsForDay,
   sortExpenses as sortExpenseRows,
@@ -143,10 +144,14 @@ function App() {
 
   // --- Passwords State ---
   const [passwordsMap, setPasswordsMap] = useState<Record<string, PasswordRecord>>({});
+  const [passwordsOwnerUid, setPasswordsOwnerUid] = useState<string>("");
+  const passwordLoadRequestRef = useRef(0);
   const [pwSearch, setPwSearch] = useState<string>("");
   const [selectedPwId, setSelectedPwId] = useState<string | null>(null);
   const [pwVendor, setPwVendor] = useState<string>("");
   const [pwAccount, setPwAccount] = useState<string>("");
+  const [pwAccountSuggestionsOpen, setPwAccountSuggestionsOpen] = useState(false);
+  const [pwAccountSuggestionIndex, setPwAccountSuggestionIndex] = useState(-1);
   const [pwPassword, setPwPassword] = useState<string>("");
   const [pwMemo, setPwMemo] = useState<string>("");
   const [pwLength, setPwLength] = useState<12 | 14>(12);
@@ -154,6 +159,12 @@ function App() {
   const [copiedText, setCopiedText] = useState<boolean>(false);
   const [copiedPwId, setCopiedPwId] = useState<string | null>(null);
   const [pwSortAscending, setPwSortAscending] = useState<boolean>(true);
+
+  const matchingPasswordAccounts = useMemo(() => {
+    if (!userUid || passwordsOwnerUid !== userUid) return [];
+    const accountNames = Object.values(passwordsMap).map(({ account }) => account);
+    return rankAccountSuggestions(accountNames, pwAccount, 6);
+  }, [passwordsMap, passwordsOwnerUid, pwAccount, userUid]);
 
   // --- Subscriptions State ---
   const [subscriptionsMap, setSubscriptionsMap] = useState<Record<string, SubscriptionRecord>>({});
@@ -340,11 +351,18 @@ function App() {
 
   // ── Password Handlers ──────────────────────────────────────────────────
   const loadPasswords = async () => {
+    const requestId = ++passwordLoadRequestRef.current;
+    const requestedUid = userUid;
+    setPasswordsOwnerUid("");
     try {
-      const data = await invoke<Record<string, PasswordRecord>>("load_passwords", { uid: userUid });
+      const data = await invoke<Record<string, PasswordRecord>>("load_passwords", { uid: requestedUid });
+      if (requestId !== passwordLoadRequestRef.current) return;
       setPasswordsMap(data || {});
+      setPasswordsOwnerUid(requestedUid);
     } catch (err: any) {
+      if (requestId !== passwordLoadRequestRef.current) return;
       setPasswordsMap({});
+      setPasswordsOwnerUid(requestedUid);
     }
   };
 
@@ -355,6 +373,8 @@ function App() {
     setPwPassword(record.pw);
     setPwOriginal(record.pw);
     setPwMemo(record.memo || "");
+    setPwAccountSuggestionsOpen(false);
+    setPwAccountSuggestionIndex(-1);
     setPwModalMode("edit");
     setIsPwModalOpen(true);
   };
@@ -366,6 +386,8 @@ function App() {
     setPwPassword("");
     setPwOriginal("");
     setPwMemo("");
+    setPwAccountSuggestionsOpen(false);
+    setPwAccountSuggestionIndex(-1);
     setPwModalMode("add");
     setIsPwModalOpen(true);
   };
@@ -373,6 +395,8 @@ function App() {
   const closePwModal = () => {
     setIsPwModalOpen(false);
     setSelectedPwId(null);
+    setPwAccountSuggestionsOpen(false);
+    setPwAccountSuggestionIndex(-1);
   };
 
   const generatePassword = () => {
@@ -1983,13 +2007,88 @@ function App() {
                   />
                 </div>
                 <div className="form-group">
-                  <label>Account:</label>
-                  <input
-                    type="text"
-                    className="input-field"
-                    value={pwAccount}
-                    onChange={(e) => setPwAccount(e.target.value)}
-                  />
+                  <label htmlFor="password-account-input">Account:</label>
+                  <div className="suggestions-container">
+                    <input
+                      id="password-account-input"
+                      type="text"
+                      className="input-field"
+                      autoComplete="off"
+                      role="combobox"
+                      aria-autocomplete="list"
+                      aria-expanded={pwAccountSuggestionsOpen && matchingPasswordAccounts.length > 0}
+                      aria-controls="password-account-suggestions"
+                      aria-activedescendant={
+                        pwAccountSuggestionsOpen && pwAccountSuggestionIndex >= 0
+                          ? `password-account-suggestion-${pwAccountSuggestionIndex}`
+                          : undefined
+                      }
+                      value={pwAccount}
+                      onFocus={() => {
+                        setPwAccountSuggestionsOpen(true);
+                        setPwAccountSuggestionIndex(-1);
+                      }}
+                      onBlur={() => setPwAccountSuggestionsOpen(false)}
+                      onChange={(event) => {
+                        setPwAccount(event.target.value);
+                        setPwAccountSuggestionsOpen(true);
+                        setPwAccountSuggestionIndex(-1);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") {
+                          setPwAccountSuggestionsOpen(false);
+                          setPwAccountSuggestionIndex(-1);
+                          return;
+                        }
+                        if (!matchingPasswordAccounts.length) return;
+                        if (event.key === "ArrowDown") {
+                          event.preventDefault();
+                          setPwAccountSuggestionsOpen(true);
+                          setPwAccountSuggestionIndex((index) =>
+                            index < matchingPasswordAccounts.length - 1 ? index + 1 : 0,
+                          );
+                        } else if (event.key === "ArrowUp") {
+                          event.preventDefault();
+                          setPwAccountSuggestionsOpen(true);
+                          setPwAccountSuggestionIndex((index) =>
+                            index <= 0 ? matchingPasswordAccounts.length - 1 : index - 1,
+                          );
+                        } else if (event.key === "Enter" && pwAccountSuggestionIndex >= 0) {
+                          event.preventDefault();
+                          setPwAccount(matchingPasswordAccounts[pwAccountSuggestionIndex].account);
+                          setPwAccountSuggestionsOpen(false);
+                          setPwAccountSuggestionIndex(-1);
+                        }
+                      }}
+                    />
+                    {pwAccountSuggestionsOpen && matchingPasswordAccounts.length > 0 && (
+                      <div
+                        id="password-account-suggestions"
+                        className="suggestions-list"
+                        role="listbox"
+                        aria-label="Saved account names, ranked by frequency"
+                      >
+                        {matchingPasswordAccounts.map(({ account, count }, index) => (
+                          <div
+                            id={`password-account-suggestion-${index}`}
+                            key={account.toLocaleLowerCase()}
+                            className="suggestion-item"
+                            role="option"
+                            aria-selected={pwAccountSuggestionIndex === index}
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => {
+                              setPwAccount(account);
+                              setPwAccountSuggestionsOpen(false);
+                              setPwAccountSuggestionIndex(-1);
+                            }}
+                          >
+                            <span>{account}</span>
+                            <span className="suggestion-frequency">{count}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
                 <div className="form-group">
                   <label>Password:</label>
