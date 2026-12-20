@@ -7,6 +7,7 @@ import {
   isEmptyFilter,
   shouldIgnorePointerDown,
 } from "../lib/filterLogic";
+import { FromBadge } from "./FromBadge";
 
 export interface SortModalProps {
   isOpen: boolean;
@@ -229,9 +230,7 @@ export function SortModal({
                       </span>
                     )}
                     {entry.properties.from && (
-                      <span className="badge badge-match" title={entry.properties.from}>
-                        From: {entry.properties.from}
-                      </span>
+                      <FromBadge value={entry.properties.from} />
                     )}
                     {entry.properties.to && (
                       <span className="badge badge-match" title={entry.properties.to}>

@@ -23,6 +23,8 @@ import {
   shouldIgnorePointerDown,
 } from "./lib/filterLogic";
 import { EmlTesterModal } from "./components/EmlTesterModal";
+import { FromBadge } from "./components/FromBadge";
+import { SearchBox } from "./components/SearchBox";
 import { SortModal } from "./components/SortModal";
 import "./App.css";
 
@@ -1011,24 +1013,7 @@ export default function App() {
             {/* Left sidebar / Full-width list panel */}
             <section className={`list-panel ${viewMode}-view`}>
               <div className="search-section">
-                <div className="search-container">
-                  <input
-                    type="text"
-                    placeholder="🔍 Search filters (from, to, label)..."
-                    className="search-input"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                  />
-                  {searchTerm && (
-                    <button
-                      className="search-clear-btn"
-                      onClick={() => setSearchTerm("")}
-                      title="Clear search"
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
+                <SearchBox value={searchTerm} onChange={setSearchTerm} />
               </div>
 
               <div
@@ -1096,9 +1081,7 @@ export default function App() {
                               </span>
                             )}
                             {entry.properties.from && (
-                              <span className="badge badge-match" title={entry.properties.from}>
-                                From: {entry.properties.from}
-                              </span>
+                              <FromBadge value={entry.properties.from} />
                             )}
                             {entry.properties.to && (
                               <span className="badge badge-match" title={entry.properties.to}>
@@ -1256,9 +1239,7 @@ export default function App() {
                               </span>
                             )}
                             {entry.properties.from && (
-                              <span className="badge badge-match" title={entry.properties.from}>
-                                From: {entry.properties.from}
-                              </span>
+                              <FromBadge value={entry.properties.from} />
                             )}
                             {entry.properties.to && (
                               <span className="badge badge-match" title={entry.properties.to}>

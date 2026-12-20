@@ -23,6 +23,7 @@ describe("filterMatcher query parsing", () => {
 
   it("ignores empty clauses and blank phrases and handles case-insensitive matching", () => {
     expect(parseQueryClause("  ")).toEqual([]);
+    expect(parseQueryClause('"" -  "   "')).toEqual([]);
     expect(parseQueryClause('"" MiXeD')).toEqual([[{ text: "mixed", isNegative: false }]]);
     expect(testClause("Mixed case text", parseQueryClause("mixed"))).toBe(true);
     expect(testClause("Mixed case text", parseQueryClause("-missing"))).toBe(true);

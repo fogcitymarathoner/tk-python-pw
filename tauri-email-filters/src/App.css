@@ -263,6 +263,13 @@ body {
 }
 
 .search-container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.search-input-row {
   position: relative;
   display: flex;
   align-items: center;
@@ -287,7 +294,7 @@ body {
 
 .search-clear-btn {
   position: absolute;
-  right: 10px;
+  right: 8px;
   background: none;
   border: none;
   color: var(--text-secondary);
@@ -304,6 +311,78 @@ body {
 .search-clear-btn:hover {
   color: var(--text-primary);
   background-color: var(--border-color);
+}
+
+.search-recents-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 36px;
+  padding: 8px 10px;
+  background-color: var(--bg-color);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+}
+
+.search-recents-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.search-recents-empty {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.search-recents-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.search-recent-chip {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 3px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(88, 166, 255, 0.3);
+  background-color: rgba(88, 166, 255, 0.12);
+  color: var(--accent-color);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.search-recent-chip:hover,
+.search-recent-chip:focus {
+  background-color: rgba(88, 166, 255, 0.22);
+  border-color: var(--accent-color);
+}
+
+.search-recents-clear {
+  margin-left: auto;
+  background: none;
+  border: 1px solid rgba(248, 81, 73, 0.35);
+  border-radius: 12px;
+  padding: 3px 10px;
+  color: var(--danger-color);
+  font-size: 0.75rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.search-recents-clear:hover,
+.search-recents-clear:focus {
+  background-color: rgba(248, 81, 73, 0.15);
 }
 
 /* Gaps and paddings based on active view mode */
@@ -335,6 +414,8 @@ body {
   user-select: none;
   position: relative;
   transition: all 0.15s ease-in-out;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .sort-view .entry-card {
@@ -346,6 +427,8 @@ body {
   user-select: none;
   position: relative;
   transition: all 0.15s ease-in-out;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .entry-card:hover {
@@ -369,6 +452,7 @@ body {
   justify-content: space-between;
   width: 100%;
   gap: 12px;
+  min-width: 0;
 }
 
 .badges-container-inline {
@@ -377,6 +461,7 @@ body {
   flex: 1;
   gap: 6px;
   overflow: hidden;
+  min-width: 0;
 }
 
 .badges-container-inline .badge {
@@ -389,6 +474,16 @@ body {
   text-overflow: ellipsis;
   display: inline-block;
   margin-top: 0;
+}
+
+.badges-container-inline .badge-from {
+  display: flex;
+  width: auto;
+  max-width: none;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: clip;
 }
 
 .entry-card-header {
@@ -476,6 +571,8 @@ body {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .badge {
@@ -493,6 +590,42 @@ body {
   background-color: rgba(88, 166, 255, 0.1);
   color: #79c0ff;
   border: 1px solid rgba(88, 166, 255, 0.2);
+}
+
+.badge-from {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+.badge-from-value {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
+}
+
+.badges-container .badge-from {
+  flex: 0 1 auto;
+}
+
+.sort-badges .badge-from {
+  display: flex;
+  width: auto;
+  max-width: none;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: clip;
 }
 
 .badge-action {
@@ -1403,6 +1536,7 @@ body {
   align-items: center;
   flex: 1;
   overflow: hidden;
+  min-width: 0;
 }
 
 .sort-actions {

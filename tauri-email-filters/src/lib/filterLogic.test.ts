@@ -182,6 +182,12 @@ describe("search, property edits, and list mutations", () => {
     sortBtn.className = "sort-btn";
     expect(shouldIgnorePointerDown(sortBtn)).toBe(true);
 
+    const fromBadge = document.createElement("span");
+    fromBadge.className = "badge-from";
+    const fromValue = document.createElement("span");
+    fromBadge.appendChild(fromValue);
+    expect(shouldIgnorePointerDown(fromValue)).toBe(true);
+
     expect(shouldIgnorePointerDown(document.createElement("div"))).toBe(false);
   });
 });

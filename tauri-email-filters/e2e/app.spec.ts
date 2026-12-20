@@ -21,9 +21,16 @@ test("edits a filter, searches, and toggles compact sort", async ({ page }) => {
   await expect(page.getByText("From: team@corp.com")).toBeVisible();
 
   await page.getByPlaceholder(/Search filters/).fill("invoice");
+  await page.getByPlaceholder(/Search filters/).press("Enter");
   await expect(page.getByText("From: team@corp.com")).toHaveCount(0);
   await expect(page.getByText("Subj: Invoice 2026")).toBeVisible();
   await page.getByTitle("Clear search").click();
+  await expect(page.getByText("Recent searches")).toBeVisible();
+  await page.getByRole("button", { name: "Recent search: invoice" }).click();
+  await expect(page.getByPlaceholder(/Search filters/)).toHaveValue("invoice");
+  await page.getByTitle("Clear search").click();
+  await page.getByRole("button", { name: "Clear recent searches" }).click();
+  await expect(page.getByText("None yet")).toBeVisible();
 
   await page.getByRole("button", { name: /Compact Sort/ }).click();
   await expect(page.locator(".list-panel")).toHaveClass(/sort-view/);
@@ -157,6 +164,33 @@ test("optimizes layout and maximizes vertical space in portrait half-screen view
   // Filters are immediately visible
   await expect(page.locator("#filter-card-0")).toBeVisible();
   await expect(page.locator("#filter-card-1")).toBeVisible();
+});
+
+test("scrolls a long from field horizontally in the filter list", async ({ page }) => {
+  const longFrom = Array.from(
+    { length: 12 },
+    (_, i) => `sender-${i}@very-long-corporate-subdomain.example.com`,
+  ).join(" OR ");
+  const xml = SAMPLE_XML.replace("alice@example.com", longFrom);
+  await gotoApp(page, { xml });
+
+  const fromValue = page.locator("#filter-card-0 .badge-from-value");
+  await expect(fromValue).toBeVisible();
+  await expect(fromValue).toHaveText(`From: ${longFrom}`);
+
+  const overflowed = await fromValue.evaluate((el) => el.scrollWidth > el.clientWidth);
+  expect(overflowed).toBe(true);
+
+  await fromValue.evaluate((el) => {
+    el.scrollLeft = 120;
+  });
+  await expect.poll(async () => fromValue.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+
+  await page.getByRole("button", { name: /Compact Sort/ }).click();
+  const compactFrom = page.locator(".sort-view #filter-card-0 .badge-from-value");
+  await expect(compactFrom).toBeVisible();
+  const compactOverflowed = await compactFrom.evaluate((el) => el.scrollWidth > el.clientWidth);
+  expect(compactOverflowed).toBe(true);
 });
 
 test("abandons unwanted changes when clicking Cancel in edit filter modal", async ({ page }) => {

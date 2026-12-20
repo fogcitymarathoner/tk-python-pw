@@ -225,6 +225,7 @@ export function shouldIgnorePointerDown(target: HTMLElement): boolean {
     Boolean(target.closest(".entry-actions")) ||
     Boolean(target.closest(".sort-actions")) ||
     Boolean(target.closest(".sort-btn")) ||
+    Boolean(target.closest(".badge-from")) ||
     target.tagName === "INPUT" ||
     target.tagName === "SELECT" ||
     Boolean(target.closest(".icon-btn"))

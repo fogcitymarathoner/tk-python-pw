@@ -102,6 +102,13 @@ describe("App loading", () => {
     expect(screen.queryByText("Scanning filesystem...")).not.toBeInTheDocument();
   });
 
+  it("shows a horizontally scrollable from field in the filter list", async () => {
+    await renderTauri();
+    const fromBadge = filterCard(1).querySelector(".badge-from");
+    expect(fromBadge).not.toBeNull();
+    expect(fromBadge?.querySelector(".badge-from-value")).toHaveTextContent("alice@example.com");
+  });
+
   it("reloads a stored custom path unless the cache is modified", async () => {
     localStorage.setItem("tauri_email_filters_current_path", "D:\\\\mail\\\\work.xml");
     await renderTauri();
@@ -202,6 +209,28 @@ describe("App editing and file actions", () => {
 
     await user.click(filterCard(1));
     expect(screen.getByText("Filter #1 Configuration")).toBeInTheDocument();
+  });
+
+  it("picks a recent search and can clear recent searches", async () => {
+    const { user } = await renderTauri();
+    const search = screen.getByPlaceholderText(/Search filters/);
+    await user.type(search, "invoice{Enter}");
+    expect(screen.queryByText("From: alice@example.com")).not.toBeInTheDocument();
+    expect(screen.getByText("Subj: Invoice 2026")).toBeInTheDocument();
+
+    await user.click(screen.getByTitle("Clear search"));
+    expect(search).toHaveValue("");
+    expect(screen.getByText("From: alice@example.com")).toBeInTheDocument();
+
+    expect(screen.getByText("Recent searches")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Recent search: invoice" }));
+    expect(search).toHaveValue("invoice");
+    expect(screen.queryByText("From: alice@example.com")).not.toBeInTheDocument();
+
+    await user.click(screen.getByTitle("Clear search"));
+    await user.click(screen.getByRole("button", { name: "Clear recent searches" }));
+    expect(screen.getByText("None yet")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Recent search: invoice" })).not.toBeInTheDocument();
   });
 
   it("adds, duplicates, reorders, and deletes filters", async () => {

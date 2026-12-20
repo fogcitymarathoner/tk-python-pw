@@ -28,4 +28,11 @@ describe("emlParser", () => {
     expect(parsed.subject).toBe("Only Headers");
     expect(parsed.body).toBe("");
   });
+
+  it("combines repeated headers and ignores lines without a colon", () => {
+    const raw = ["Received: first", "Received: second", "not-a-header", "", "body"].join("\n");
+    const parsed = parseEml(raw);
+    expect(parsed.headers.received).toBe("first, second");
+    expect(parsed.body).toBe("body");
+  });
 });
