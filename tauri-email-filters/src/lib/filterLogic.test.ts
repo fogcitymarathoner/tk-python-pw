@@ -9,8 +9,10 @@ import {
   filterEntriesBySearch,
   findDuplicateFilters,
   formatCondition,
+  formatFilterActions,
   formatFilterTitle,
   getFileName,
+  getReportFileName,
   insertFilterAt,
   isEmptyFilter,
   moveFilter,
@@ -25,6 +27,17 @@ describe("getFileName", () => {
     expect(getFileName("/tmp/mailFilters.xml")).toBe("mailFilters.xml");
     expect(getFileName("C:\\\\Users\\\\marc\\\\filters.xml")).toBe("filters.xml");
     expect(getFileName("alone.xml")).toBe("alone.xml");
+  });
+});
+
+describe("getReportFileName", () => {
+  it("derives report markdown filename based on input xml file", () => {
+    expect(getReportFileName("mailFiltersFog.xml")).toBe("mailFiltersFog.md");
+    expect(getReportFileName("mailFiltersRRG.xml")).toBe("mailFiltersRRG.md");
+    expect(getReportFileName("C:\\\\data\\\\custom_rules.xml")).toBe("custom_rules.md");
+    expect(getReportFileName("/home/user/myFilters.xml")).toBe("myFilters.md");
+    expect(getReportFileName(null)).toBe("mailFilters.md");
+    expect(getReportFileName("")).toBe("mailFilters.md");
   });
 });
 
@@ -50,12 +63,54 @@ describe("formatCondition and reports", () => {
     expect(formatCondition("a-b")).toBe("(a-b)");
   });
 
-  it("builds a numbered human-readable report", () => {
+  it("builds a markdown report with actions in the second paragraph", () => {
     const report = buildFilterReport([alice, bob, { ...alice, id: "3", properties: {} }]);
+    expect(report).toContain("# The following filters are applied to all incoming mail:");
     expect(report).toContain("The following filters are applied to all incoming mail:");
-    expect(report).toContain("Filter #1: from:(alice@example.com)");
-    expect(report).toContain("Filter #2: to:(bob@example.com) subject:(Invoice 2026)");
-    expect(report).toContain("Filter #3: ");
+
+    // Filter #1
+    expect(report).toContain("### Filter #1");
+    expect(report).toContain("Matches: from:(alice@example.com)");
+    expect(report).toContain("Actions: Apply label \"Work\", Skip the Inbox (Archive)");
+
+    // Filter #2
+    expect(report).toContain("### Filter #2");
+    expect(report).toContain("Matches: to:(bob@example.com) subject:(Invoice 2026)");
+    expect(report).toContain("Actions: Delete it (Trash)");
+
+    // Filter #3 (empty properties)
+    expect(report).toContain("### Filter #3");
+    expect(report).toContain("Matches: (none)");
+    expect(report).toContain("Actions: (none)");
+
+    // Verify actions are in the second paragraph under the filter header
+    const filter1Block = report.split("### Filter #2")[0];
+    const paragraphs = filter1Block.split("\n\n").map((p) => p.trim()).filter(Boolean);
+    // Heading 1: # The following...
+    // Heading 2: ### Filter #1
+    // Paragraph 1: Matches: ...
+    // Paragraph 2: Actions: ...
+    expect(paragraphs[2]).toBe("Matches: from:(alice@example.com)");
+    expect(paragraphs[3]).toBe("Actions: Apply label \"Work\", Skip the Inbox (Archive)");
+  });
+
+  it("formats actions correctly", () => {
+    expect(formatFilterActions({})).toBe("(none)");
+    expect(
+      formatFilterActions({
+        label: "Important",
+        shouldArchive: "true",
+        shouldMarkAsRead: "true",
+        shouldNeverMarkAsImportant: "true",
+        shouldTrash: "true",
+        forwardTo: "admin@example.com",
+        shouldNeverSpam: "true",
+        shouldAlwaysMarkAsImportant: "true",
+        shouldStar: "true",
+      }),
+    ).toBe(
+      'Apply label "Important", Skip the Inbox (Archive), Mark as read, Never mark as important, Delete it (Trash), Forward to admin@example.com, Never send to Spam, Always mark as important, Star it',
+    );
   });
 });
 

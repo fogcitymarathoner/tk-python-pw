@@ -317,4 +317,65 @@ describe("Subscriptions tab", () => {
     await user.click(within(errModal).getByRole("button", { name: /Delete/ }));
     expect(await screen.findByText("❌ Error: busy")).toBeInTheDocument();
   });
+
+  it("displays subscriptions grouped by account in a many-to-one display on the calendar and in the expanded modal", async () => {
+    const { user } = await renderApp({
+      subscriptions: {
+        sub1: {
+          name: "Netflix",
+          account: "Chase",
+          amount: "$15.99",
+          dueDate: "15th",
+          memo: "",
+          period: "monthly",
+          status: "active",
+        },
+        sub2: {
+          name: "Spotify",
+          account: "Chase",
+          amount: "$9.99",
+          dueDate: "15th",
+          memo: "",
+          period: "monthly",
+          status: "active",
+        },
+        sub3: {
+          name: "iCloud",
+          account: "Apple Card",
+          amount: "$2.99",
+          dueDate: "15th",
+          memo: "",
+          period: "monthly",
+          status: "active",
+        },
+      },
+    });
+
+    await openTab(user, /Subscriptions/);
+    await user.click(screen.getByRole("button", { name: /Calendar/ }));
+
+    // Verify account filter dropdown is present
+    const accountSelect = screen.getByLabelText(/Account:/);
+    expect(accountSelect).toBeInTheDocument();
+    expect(within(accountSelect).getByText("All Accounts (Many-to-One)")).toBeInTheDocument();
+    expect(within(accountSelect).getByText("Chase")).toBeInTheDocument();
+    expect(within(accountSelect).getByText("Apple Card")).toBeInTheDocument();
+
+    // Click day 15 to open expanded day modal
+    await user.click(screen.getByText("15"));
+
+    // Verify Many-to-One Account cards in the day modal
+    const modal = document.querySelector(".calendar-day-modal") as HTMLElement;
+    expect(within(modal).getByText("Chase")).toBeInTheDocument();
+    expect(within(modal).getByText("Apple Card")).toBeInTheDocument();
+    expect(within(modal).getByText(/2 subscriptions · \$25.98/)).toBeInTheDocument();
+    expect(within(modal).getByText(/1 subscription · \$2.99/)).toBeInTheDocument();
+
+    // Filter by Chase account in the dropdown
+    await user.click(screen.getByRole("button", { name: "✕" }));
+    await user.selectOptions(accountSelect, "Chase");
+    expect(screen.getByText("Netflix")).toBeInTheDocument();
+    expect(screen.getByText("Spotify")).toBeInTheDocument();
+    expect(screen.queryByText("iCloud")).not.toBeInTheDocument();
+  });
 });

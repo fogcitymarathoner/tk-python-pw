@@ -6,7 +6,7 @@ const SRC = "C:/Users/marc/Documents/repos/googleRRGWorkspace/data/google-sheet.
 const DST = "C:/Users/marc/Documents/repos/firebase_pw/personal_assistant.db";
 const DB_URL = "https://fogcitymarathoner-default-rtdb.firebaseio.com";
 const SERVICE_ACCOUNT =
-  "C:/Users/marc/Documents/repos/firebase_pw/fogcitymarathoner-2a35f802a83d.json";
+  "C:/Users/marc/Documents/repos/firebase_pw/credentials/fogcitymarathoner-2a35f802a83d.json";
 
 function milesFromMeters(meters) {
   const value = Number.parseFloat(String(meters).replace(/[^\d.]/g, ""));

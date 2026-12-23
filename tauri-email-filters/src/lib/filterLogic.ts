@@ -6,6 +6,17 @@ export function getFileName(path: string): string {
 }
 
 /**
+ * Derives the markdown report filename from an input XML path or filename.
+ * E.g.: "mailFiltersFog.xml" -> "mailFiltersFog.md", null -> "mailFilters.md"
+ */
+export function getReportFileName(filePathOrName: string | null | undefined): string {
+  if (!filePathOrName) return "mailFilters.md";
+  const fileName = getFileName(filePathOrName);
+  const baseName = fileName.replace(/\.xml$/i, "").trim() || "mailFilters";
+  return `${baseName}.md`;
+}
+
+/**
  * Extracts the suffix from a filter file following the pattern mailFiltersXXX.xml
  * and formats it as "Filter XXX".
  */
@@ -29,12 +40,46 @@ export function formatCondition(val: string): string {
   return val;
 }
 
+export function formatFilterActions(properties: Record<string, string>): string {
+  const actionParts: string[] = [];
+  if (properties.label) {
+    actionParts.push(`Apply label "${properties.label}"`);
+  }
+  if (properties.shouldArchive === "true") {
+    actionParts.push("Skip the Inbox (Archive)");
+  }
+  if (properties.shouldMarkAsRead === "true") {
+    actionParts.push("Mark as read");
+  }
+  if (properties.shouldNeverMarkAsImportant === "true") {
+    actionParts.push("Never mark as important");
+  }
+  if (properties.shouldTrash === "true") {
+    actionParts.push("Delete it (Trash)");
+  }
+  if (properties.forwardTo) {
+    actionParts.push(`Forward to ${properties.forwardTo}`);
+  }
+  if (properties.shouldNeverSpam === "true") {
+    actionParts.push("Never send to Spam");
+  }
+  if (properties.shouldAlwaysMarkAsImportant === "true") {
+    actionParts.push("Always mark as important");
+  }
+  if (properties.shouldStar === "true") {
+    actionParts.push("Star it");
+  }
+  return actionParts.length > 0 ? actionParts.join(", ") : "(none)";
+}
+
 export function buildFilterReport(entries: FilterEntry[]): string {
-  let report = "The following filters are applied to all incoming mail:\n";
+  let report = "# The following filters are applied to all incoming mail:\n\n";
   let filterNum = 1;
+  const filterBlocks: string[] = [];
+
   for (const entry of entries) {
     const properties = entry.properties;
-    const matchParts = [];
+    const matchParts: string[] = [];
     if (properties.from) {
       matchParts.push(`from:${formatCondition(properties.from)}`);
     }
@@ -44,9 +89,23 @@ export function buildFilterReport(entries: FilterEntry[]): string {
     if (properties.subject) {
       matchParts.push(`subject:${formatCondition(properties.subject)}`);
     }
-    report += `Filter #${filterNum}: ${matchParts.join(" ")}\n`;
+    if (properties.hasTheWord) {
+      matchParts.push(`has:${formatCondition(properties.hasTheWord)}`);
+    }
+    if (properties.doesNotHaveTheWord) {
+      matchParts.push(`-${formatCondition(properties.doesNotHaveTheWord)}`);
+    }
+
+    const matchesStr = matchParts.length > 0 ? matchParts.join(" ") : "(none)";
+    const actionsStr = formatFilterActions(properties);
+
+    filterBlocks.push(
+      `### Filter #${filterNum}\n\nMatches: ${matchesStr}\n\nActions: ${actionsStr}`
+    );
     filterNum++;
   }
+
+  report += filterBlocks.join("\n\n") + (filterBlocks.length > 0 ? "\n" : "");
   return report;
 }
 

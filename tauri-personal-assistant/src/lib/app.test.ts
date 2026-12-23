@@ -82,6 +82,89 @@ function createBackend(initial: AppStatus[] = [wiki, personal]) {
         return "C:\\\\backups\\\\payload.zip";
       case "start_python_repl":
         return;
+      case "get_credentials_doc":
+        return {
+          credentials_dir: "C:\\\\repos\\\\credentials",
+          firebase: {
+            exists: true,
+            file_name: "fogcitymarathoner-2a35f802a83d.json",
+            file_path: "C:\\\\repos\\\\credentials\\\\fogcitymarathoner-2a35f802a83d.json",
+            database_url: "https://fogcitymarathoner-default-rtdb.firebaseio.com",
+            type: "service_account",
+            project_id: "fogcitymarathoner",
+            client_email: "firebase-adminsdk-fbsvc@fogcitymarathoner.iam.gserviceaccount.com",
+          },
+          firebase_prod: {
+            exists: true,
+            file_name: "fogcitymarathoner-2a35f802a83d.json",
+            file_path: "C:\\\\repos\\\\credentials\\\\fogcitymarathoner-2a35f802a83d.json",
+            database_url: "https://fogcitymarathoner-default-rtdb.firebaseio.com",
+            type: "service_account",
+            project_id: "fogcitymarathoner",
+            client_email: "firebase-adminsdk-fbsvc@fogcitymarathoner.iam.gserviceaccount.com",
+          },
+          firebase_dev: {
+            exists: true,
+            file_name: "fogcitymarathoner-dev-b59f564b7b1b.json",
+            file_path: "C:\\\\repos\\\\credentials\\\\fogcitymarathoner-dev-b59f564b7b1b.json",
+            database_url: "https://fogcitymarathoner-dev-default-rtdb.firebaseio.com",
+            type: "service_account",
+            project_id: "fogcitymarathoner-dev",
+            client_email: "firebase-adminsdk-fbsvc@fogcitymarathoner-dev.iam.gserviceaccount.com",
+          },
+          gmail: {
+            exists: true,
+            file_name: "gmail_oauth_client.json",
+            file_path: "C:\\\\repos\\\\credentials\\\\gmail_oauth_client.json",
+            client_id: "1002192378570-q8415rbg2qimcodh3bjfj0ug9b3fjnl2.apps.googleusercontent.com",
+            project_id: "fogcitymarathoner-dev",
+            auth_uri: "https://accounts.google.com/o/oauth2/auth",
+            token_uri: "https://oauth2.googleapis.com/token",
+            redirect_uris: ["http://localhost"],
+            scopes: ["https://www.googleapis.com/auth/gmail.readonly"],
+            token_file: "credentials/gmail_token.json",
+            has_token: false,
+          },
+        };
+      case "test_credentials":
+        return {
+          timestamp: "2026-12-22 15:30:00",
+          overall_success: true,
+          firebase: {
+            success: true,
+            message: "Connected to Firebase RTDB successfully. Root keys: ['users']",
+            project_id: "fogcitymarathoner",
+            client_email: "firebase-adminsdk-fbsvc@fogcitymarathoner.iam.gserviceaccount.com",
+            root_keys: ["users"],
+          },
+          gmail: {
+            success: true,
+            message: "Gmail OAuth config valid for fogcitymarathoner-dev.",
+            client_id: "1002192378570-q8415rbg2qimcodh3bjfj0ug9b3fjnl2.apps.googleusercontent.com",
+            has_token: false,
+          },
+        };
+      case "list_gmail_messages":
+        return {
+          success: true,
+          count: 2,
+          emails: [
+            {
+              id: "msg1",
+              subject: "Test Email 1",
+              from: "sender1@example.com",
+              date: "Tue, 22 Dec 2026 10:00:00 GMT",
+              snippet: "This is test snippet 1",
+            },
+            {
+              id: "msg2",
+              subject: "Test Email 2",
+              from: "sender2@example.com",
+              date: "Tue, 22 Dec 2026 11:00:00 GMT",
+              snippet: "This is test snippet 2",
+            },
+          ],
+        };
       default:
         throw new Error(`unknown ${cmd}`);
     }
@@ -544,5 +627,101 @@ describe("mountApp", () => {
     });
     controller.destroy();
     jest.useRealTimers();
+  });
+
+  it("documents credentials on mount and supports testing credentials", async () => {
+    const backend = createBackend();
+    const { controller } = await mount(backend);
+
+    await waitFor(() => {
+      expect(backend.invoke).toHaveBeenCalledWith("get_credentials_doc");
+    });
+    expect(document.querySelector("#fb-cred-file")).toHaveTextContent("fogcitymarathoner-2a35f802a83d.json");
+    expect(document.querySelector("#fb-dev-cred-file")).toHaveTextContent("fogcitymarathoner-dev-b59f564b7b1b.json");
+    expect(document.querySelector("#gmail-cred-file")).toHaveTextContent("gmail_oauth_client.json");
+    expect(document.querySelector("#credentials-badge")).toHaveTextContent("Configured");
+    expect(document.querySelector("#icon-fb-prod")).toHaveTextContent("✅");
+    expect(document.querySelector("#icon-fb-dev")).toHaveTextContent("✅");
+    expect(document.querySelector("#icon-gmail")).toHaveTextContent("✅");
+
+    const testBtn = document.querySelector("#btn-test-credentials") as HTMLButtonElement;
+    fireEvent.click(testBtn);
+
+    await waitFor(() => {
+      expect(backend.invoke).toHaveBeenCalledWith("test_credentials");
+    });
+    expect(document.querySelector("#credentials-badge")).toHaveTextContent("Valid");
+    expect(document.querySelector("#icon-report-title")).toHaveTextContent("✅");
+    expect(document.querySelector("#credentials-status-text")).toHaveTextContent("Credentials verified successfully");
+    expect(document.querySelector("#credentials-results-pre")).toHaveTextContent("fogcitymarathoner");
+
+    controller.destroy();
+  });
+
+  it("handles credentials test failure gracefully", async () => {
+    const backend = createBackend();
+    backend.fail.set("test_credentials", "Network unreachable");
+    const { controller } = await mount(backend);
+
+    const testBtn = document.querySelector("#btn-test-credentials") as HTMLButtonElement;
+    fireEvent.click(testBtn);
+
+    await waitFor(() => {
+      expect(document.querySelector("#credentials-badge")).toHaveTextContent("Error");
+    });
+    expect(document.querySelector("#icon-report-title")).toHaveTextContent("❌");
+    expect(document.querySelector("#credentials-status-text")).toHaveTextContent("Error testing credentials: Network unreachable");
+
+    controller.destroy();
+  });
+
+  it("fetches and displays top 10 emails from Gmail card", async () => {
+    const backend = createBackend();
+    const { controller } = await mount(backend);
+
+    const fetchBtn = document.querySelector("#btn-fetch-emails") as HTMLButtonElement;
+    expect(document.querySelector("#gmail-empty-state")).toBeVisible();
+    expect(document.querySelector("#gmail-emails-list")).not.toBeVisible();
+
+    fireEvent.click(fetchBtn);
+
+    await waitFor(() => {
+      expect(backend.invoke).toHaveBeenCalledWith("list_gmail_messages");
+    });
+    expect(document.querySelector("#gmail-badge")).toHaveTextContent("Fetched");
+    expect(document.querySelector("#gmail-status")).toHaveTextContent("Retrieved top 2 email(s)");
+    expect(document.querySelector("#gmail-emails-list")).toBeVisible();
+    expect(screen.getByText("Test Email 1")).toBeInTheDocument();
+    expect(screen.getByText("Test Email 2")).toBeInTheDocument();
+    expect(screen.getByText("sender1@example.com")).toBeInTheDocument();
+
+    controller.destroy();
+  });
+
+  it("handles Gmail auth required with browser openUrl", async () => {
+    const backend = createBackend();
+    backend.invoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "list_gmail_messages") {
+        return {
+          success: false,
+          auth_required: true,
+          auth_url: "https://accounts.google.com/o/oauth2/auth?test=1",
+          error: "Auth required",
+        };
+      }
+      if (cmd === "get_all_status") return [wiki];
+      if (cmd === "get_credentials_doc") return { firebase: { exists: true }, gmail: { exists: true } };
+      return {};
+    });
+
+    const { controller } = await mount(backend);
+    const fetchBtn = document.querySelector("#btn-fetch-emails") as HTMLButtonElement;
+    fireEvent.click(fetchBtn);
+
+    await waitFor(() => {
+      expect(document.querySelector("#gmail-badge")).toHaveTextContent("Auth Required");
+    });
+    expect(backend.openUrl).toHaveBeenCalledWith("https://accounts.google.com/o/oauth2/auth?test=1");
+    controller.destroy();
   });
 });

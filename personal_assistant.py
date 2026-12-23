@@ -20,7 +20,21 @@ from firebase_admin import credentials, db
 # Load environment variables
 load_dotenv()
 
-SERVICE_ACCOUNT_FILE = os.getenv("SERVICE_ACCOUNT_FILE", "fogcitymarathoner-2a35f802a83d.json")
+def _resolve_service_account(path: str = "credentials/fogcitymarathoner-2a35f802a83d.json") -> str:
+    env_path = os.getenv("SERVICE_ACCOUNT_FILE")
+    candidates = [
+        env_path,
+        path,
+        os.path.join(os.path.dirname(__file__), path),
+        os.path.join(os.path.dirname(__file__), "credentials", os.path.basename(path)),
+        os.path.join(os.path.dirname(__file__), os.path.basename(path)),
+    ]
+    for c in candidates:
+        if c and os.path.exists(c):
+            return os.path.abspath(c)
+    return path
+
+SERVICE_ACCOUNT_FILE = _resolve_service_account()
 DATABASE_URL = os.getenv("DATABASE_URL", "https://fogcitymarathoner-default-rtdb.firebaseio.com")
 
 # ── Firebase Initialization ──────────────────────────────────────────────
@@ -35,11 +49,12 @@ try:
 
             import glob
 
-            json_files = glob.glob("*.json")
+            json_files = glob.glob("credentials/*.json") + glob.glob("*.json")
             if json_files:
                 print(f"   Available JSON files: {json_files}")
-                if json_files and "service" in json_files[0].lower():
-                    SERVICE_ACCOUNT_FILE = json_files[0]
+                candidates = [f for f in json_files if "fogcity" in f.lower() or "service" in f.lower()]
+                if candidates:
+                    SERVICE_ACCOUNT_FILE = candidates[0]
                     print(f"   Using fallback: {SERVICE_ACCOUNT_FILE}")
             else:
                 print("   No JSON files found. Firebase will be disabled.")

@@ -9,13 +9,28 @@ from dotenv import load_dotenv
 # Load environment variables from .env file
 load_dotenv()
 
-SERVICE_ACCOUNT_FILE = "fogcitymarathoner-2a35f802a83d.json"
+def _resolve_service_account(path: str = "credentials/fogcitymarathoner-2a35f802a83d.json") -> str:
+    env_path = os.getenv("SERVICE_ACCOUNT_FILE")
+    candidates = [
+        env_path,
+        path,
+        os.path.join(os.path.dirname(__file__), path),
+        os.path.join(os.path.dirname(__file__), "credentials", os.path.basename(path)),
+        os.path.join(os.path.dirname(__file__), os.path.basename(path)),
+    ]
+    for c in candidates:
+        if c and os.path.exists(c):
+            return os.path.abspath(c)
+    return path
+
+SERVICE_ACCOUNT_FILE = _resolve_service_account()
 DATABASE_URL = os.getenv("DATABASE_URL", "https://fogcitymarathoner-default-rtdb.firebaseio.com")
 
 # ── Firebase init ──────────────────────────────────────────────────────────────
 
-cred = credentials.Certificate(SERVICE_ACCOUNT_FILE)
-firebase_admin.initialize_app(cred, {"databaseURL": DATABASE_URL})
+if not firebase_admin._apps:
+    cred = credentials.Certificate(SERVICE_ACCOUNT_FILE)
+    firebase_admin.initialize_app(cred, {"databaseURL": DATABASE_URL})
 
 
 def fb_get(path):

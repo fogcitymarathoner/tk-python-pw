@@ -49,6 +49,18 @@ pub fn get_db_path(xml_path: Option<&str>) -> Result<PathBuf, String> {
     }
 }
 
+// Helper to determine the report markdown file path from the XML file path.
+pub fn get_report_path(xml_path: Option<&str>) -> Result<PathBuf, String> {
+    match xml_path {
+        Some(p) if !p.trim().is_empty() => {
+            let mut path_buf = PathBuf::from(p);
+            path_buf.set_extension("md");
+            Ok(path_buf)
+        }
+        _ => get_project_path("mailFilters.md"),
+    }
+}
+
 // Helper to initialize the SQLite database table and indexed hash field.
 pub fn init_db_connection(db_path: &Path) -> Result<Connection, String> {
     if let Some(parent) = db_path.parent() {
@@ -253,12 +265,12 @@ fn write_filters_file(content: String) -> Result<(), String> {
     fs::write(&path, content).map_err(|e| format!("Failed to write file: {}", e))
 }
 
-// Command to save the human-readable text report natively to filter_report.txt.
+// Command to save the markdown report natively with the base name derived from the XML file.
 #[tauri::command]
-fn write_report_file(content: String) -> Result<String, String> {
-    let path = get_project_path("filter_report.txt")?;
-    fs::write(&path, content).map_err(|e| format!("Failed to write report: {}", e))?;
-    Ok(path.to_string_lossy().into_owned())
+fn write_report_file(content: String, path: Option<String>) -> Result<String, String> {
+    let report_path = get_report_path(path.as_deref())?;
+    fs::write(&report_path, content).map_err(|e| format!("Failed to write report: {}", e))?;
+    Ok(report_path.to_string_lossy().into_owned())
 }
 
 // Command to open a file dialog and select an XML file.
@@ -432,10 +444,11 @@ pub fn run(initial_file: Option<String>) {
 
 #[cfg(test)]
 mod tests {
-    use super::{compute_filter_hash, export_sqlite, format_filter_title, populate_sqlite, FilterEntry};
+    use super::{compute_filter_hash, export_sqlite, format_filter_title, get_report_path, populate_sqlite, FilterEntry};
     use rusqlite::Connection;
     use std::collections::BTreeMap;
     use std::fs;
+    use std::path::PathBuf;
 
     #[test]
     fn test_format_filter_title() {
@@ -445,6 +458,18 @@ mod tests {
         assert_eq!(format_filter_title("C:\\data\\mailFiltersWork.xml"), "Filter Work");
         assert_eq!(format_filter_title("mailFilters.xml"), "Filter");
         assert_eq!(format_filter_title("custom.xml"), "Filter custom");
+    }
+
+    #[test]
+    fn test_get_report_path() {
+        let path = get_report_path(Some("C:\\data\\mailFiltersFog.xml")).unwrap();
+        assert_eq!(path, PathBuf::from("C:\\data\\mailFiltersFog.md"));
+
+        let rel_path = get_report_path(Some("mailFiltersRRG.xml")).unwrap();
+        assert_eq!(rel_path, PathBuf::from("mailFiltersRRG.md"));
+
+        let default_path = get_report_path(None).unwrap();
+        assert!(default_path.ends_with("mailFilters.md"));
     }
 
     #[test]

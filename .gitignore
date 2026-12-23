@@ -20,6 +20,10 @@ personal_assistant.db
 .env.*.local
 *-firebase-adminsdk-*.json
 fogcitymarathoner-*.json
+credentials/
+gmail_*.json
+gmail_oauth_client*.json
+*token*.json
 
 # IDE / editor / OS
 .idea/

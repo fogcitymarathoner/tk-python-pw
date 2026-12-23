@@ -16,6 +16,7 @@ import {
   findDuplicateFilters,
   formatFilterTitle,
   getFileName,
+  getReportFileName,
   insertFilterAt,
   isEmptyFilter,
   moveFilter,
@@ -654,8 +655,10 @@ export default function App() {
     const prevStatus = status;
     const prevMsg = statusMsg;
 
+    const reportFileName = getReportFileName(activeFileName || currentFilePath);
+
     setStatus("saved");
-    setStatusMsg("✓ Human-readable report copied to clipboard & saved as filter_report.txt!");
+    setStatusMsg(`✓ Markdown report copied to clipboard & saved as ${reportFileName}!`);
 
     setTimeout(() => {
       setStatus(prevStatus);
@@ -664,25 +667,28 @@ export default function App() {
 
     try {
       if (isTauriApp) {
-        const savedPath = await invoke<string>("write_report_file", { content: report });
-        const location = savedPath?.trim() || "filter_report.txt next to the app";
+        const savedPath = await invoke<string>("write_report_file", {
+          content: report,
+          path: currentFilePath || undefined,
+        });
+        const location = savedPath?.trim() || `${reportFileName} next to the app`;
         showTimedToast(
           "Report saved",
           `Copied to clipboard. Find the report at: ${location}`,
         );
       } else {
-        const blob = new Blob([report], { type: "text/plain" });
+        const blob = new Blob([report], { type: "text/markdown" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = "filter_report.txt";
+        a.download = reportFileName;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
         showTimedToast(
           "Report saved",
-          "Copied to clipboard. Find the report as filter_report.txt in your Downloads folder.",
+          `Copied to clipboard. Find the report as ${reportFileName} in your Downloads folder.`,
         );
       }
     } catch (err: any) {

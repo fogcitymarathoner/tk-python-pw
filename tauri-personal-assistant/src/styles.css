@@ -356,3 +356,202 @@ button:disabled {
 .log-stderr {
   color: #f28b82;
 }
+
+/* Credentials & Gmail Cards */
+.btn-test-creds {
+  color: #fff;
+  background: #1a73e8;
+}
+
+.btn-test-creds:hover:not(:disabled) {
+  background: #1967d2;
+}
+
+.btn-refresh-doc {
+  color: #bdc1c6;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.btn-refresh-doc:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.btn-fetch-emails {
+  color: #fff;
+  background: #ea4335;
+}
+
+.btn-fetch-emails:hover:not(:disabled) {
+  background: #d93025;
+}
+
+.credentials-doc {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+@media (min-width: 680px) {
+  .credentials-doc {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+}
+
+.credentials-section {
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  padding: 0.85rem 1rem;
+}
+
+.credentials-section h3 {
+  margin: 0 0 0.65rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #8ab4f8;
+}
+
+.credentials-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.cred-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.82rem;
+}
+
+.cred-label {
+  color: #9aa0a6;
+  font-weight: 500;
+}
+
+.cred-val {
+  color: #e8eaed;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 0.78rem;
+  word-break: break-all;
+  background: rgba(255, 255, 255, 0.04);
+  padding: 0.15rem 0.35rem;
+  border-radius: 4px;
+}
+
+.credentials-test-status {
+  margin-top: 1rem;
+  padding: 0.75rem;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.credentials-status-text {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #81c995;
+}
+
+.credentials-status-text.error {
+  color: #f28b82;
+}
+
+.credentials-results-pre {
+  margin: 0;
+  padding: 0.5rem;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.4);
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 0.76rem;
+  color: #bdc1c6;
+  max-height: 12rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.gmail-status {
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+  color: #81c995;
+}
+
+.gmail-status.error {
+  color: #f28b82;
+}
+
+.gmail-emails-container {
+  margin-top: 1rem;
+}
+
+.gmail-empty-state {
+  margin: 0.5rem 0;
+  color: #9aa0a6;
+  font-size: 0.88rem;
+  font-style: italic;
+}
+
+.gmail-emails-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  max-height: 24rem;
+  overflow-y: auto;
+}
+
+.email-item {
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  padding: 0.75rem 0.85rem;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.email-item:hover {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.email-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 0.3rem;
+}
+
+.email-from {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #8ab4f8;
+  word-break: break-all;
+}
+
+.email-date {
+  font-size: 0.75rem;
+  color: #9aa0a6;
+  flex-shrink: 0;
+}
+
+.email-subject {
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: #fff;
+  margin-bottom: 0.3rem;
+  word-break: break-word;
+}
+
+.email-snippet {
+  font-size: 0.78rem;
+  color: #bdc1c6;
+  line-height: 1.35;
+  margin: 0;
+  word-break: break-word;
+}

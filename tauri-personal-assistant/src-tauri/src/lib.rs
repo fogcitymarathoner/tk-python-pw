@@ -1,4 +1,5 @@
 mod backup;
+mod credentials;
 mod payload;
 mod processes;
 mod repl;
@@ -140,6 +141,27 @@ fn start_python_repl(version: String) -> Result<(), String> {
     repl::start(&version)
 }
 
+#[tauri::command]
+async fn get_credentials_doc() -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(credentials::get_credentials_doc)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn test_credentials() -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(credentials::test_credentials)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn list_gmail_messages() -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(credentials::list_gmail_messages)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let _ = log::set_logger(&STARTUP_LOGGER);
@@ -229,7 +251,10 @@ pub fn run() {
             start_payload,
             stop_payload,
             backup_payload_database,
-            start_python_repl
+            start_python_repl,
+            get_credentials_doc,
+            test_credentials,
+            list_gmail_messages
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {

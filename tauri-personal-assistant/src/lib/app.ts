@@ -1,4 +1,10 @@
-import type { AppLogs, AppStatus } from "../types";
+import type {
+  AppLogs,
+  AppStatus,
+  CredentialsDoc,
+  CredentialsTestResult,
+  GmailFetchResult,
+} from "../types";
 import {
   actionButtonState,
   formatAppLink,
@@ -377,6 +383,250 @@ export function mountApp(options: MountAppOptions) {
     }
   };
 
+  const loadCredentialsDoc = async () => {
+    if (!doc.querySelector("#credentials-card")) return;
+    try {
+      const data = (await options.invoke("get_credentials_doc")) as CredentialsDoc;
+      if (!data) return;
+
+      const prodData = data.firebase_prod ?? data.firebase;
+      const fbFile = doc.querySelector("#fb-cred-file");
+      if (fbFile && prodData?.file_name) fbFile.textContent = prodData.file_name;
+      const fbProject = doc.querySelector("#fb-cred-project");
+      if (fbProject && prodData?.project_id) fbProject.textContent = prodData.project_id;
+      const fbEmail = doc.querySelector("#fb-cred-email");
+      if (fbEmail && prodData?.client_email) fbEmail.textContent = prodData.client_email;
+      const fbDb = doc.querySelector("#fb-cred-db");
+      if (fbDb && prodData?.database_url) fbDb.textContent = prodData.database_url;
+
+      const fbDevFile = doc.querySelector("#fb-dev-cred-file");
+      if (fbDevFile && data.firebase_dev?.file_name) fbDevFile.textContent = data.firebase_dev.file_name;
+      const fbDevProject = doc.querySelector("#fb-dev-cred-project");
+      if (fbDevProject && data.firebase_dev?.project_id) fbDevProject.textContent = data.firebase_dev.project_id;
+      const fbDevEmail = doc.querySelector("#fb-dev-cred-email");
+      if (fbDevEmail && data.firebase_dev?.client_email) fbDevEmail.textContent = data.firebase_dev.client_email;
+      const fbDevDb = doc.querySelector("#fb-dev-cred-db");
+      if (fbDevDb && data.firebase_dev?.database_url) fbDevDb.textContent = data.firebase_dev.database_url;
+
+      const gmFile = doc.querySelector("#gmail-cred-file");
+      if (gmFile && data.gmail?.file_name) gmFile.textContent = data.gmail.file_name;
+      const gmClient = doc.querySelector("#gmail-cred-client-id");
+      if (gmClient && data.gmail?.client_id) gmClient.textContent = data.gmail.client_id;
+      const gmProject = doc.querySelector("#gmail-cred-project");
+      if (gmProject && data.gmail?.project_id) gmProject.textContent = data.gmail.project_id;
+      const gmRedirect = doc.querySelector("#gmail-cred-redirect");
+      if (gmRedirect && data.gmail?.redirect_uris) gmRedirect.textContent = data.gmail.redirect_uris.join(", ");
+
+      const iconProd = doc.querySelector("#icon-fb-prod");
+      if (iconProd) iconProd.textContent = prodData?.exists ? "✅" : "❌";
+      const iconDev = doc.querySelector("#icon-fb-dev");
+      if (iconDev) iconDev.textContent = data.firebase_dev?.exists ? "✅" : "❌";
+      const iconGmail = doc.querySelector("#icon-gmail");
+      if (iconGmail) iconGmail.textContent = data.gmail?.exists ? "✅" : "❌";
+
+      const badge = doc.querySelector("#credentials-badge");
+      if (badge) {
+        const prodExists = prodData?.exists;
+        const devExists = data.firebase_dev ? data.firebase_dev.exists : true;
+        if (prodExists && devExists && data.gmail?.exists) {
+          badge.className = "status-badge running";
+          badge.textContent = "Configured";
+        } else {
+          badge.className = "status-badge unavailable";
+          badge.textContent = "Missing Files";
+        }
+      }
+    } catch {
+      // If backend command fails or during test mock, keep defaults
+    }
+  };
+
+  const testCredentials = async () => {
+    const button = doc.querySelector("#btn-test-credentials") as HTMLButtonElement | null;
+    const badge = doc.querySelector("#credentials-badge") as HTMLElement | null;
+    const statusBox = doc.querySelector("#credentials-test-status") as HTMLElement | null;
+    const statusText = doc.querySelector("#credentials-status-text") as HTMLElement | null;
+    const resultsPre = doc.querySelector("#credentials-results-pre") as HTMLElement | null;
+    const iconReport = doc.querySelector("#icon-report-title") as HTMLElement | null;
+    const iconProd = doc.querySelector("#icon-fb-prod") as HTMLElement | null;
+    const iconDev = doc.querySelector("#icon-fb-dev") as HTMLElement | null;
+    const iconGmail = doc.querySelector("#icon-gmail") as HTMLElement | null;
+
+    if (button) button.disabled = true;
+    if (badge) {
+      badge.className = "status-badge rebuilding";
+      badge.textContent = "Testing…";
+    }
+    if (statusBox) statusBox.hidden = false;
+    if (statusText) {
+      statusText.className = "credentials-status-text";
+      statusText.textContent = "Testing Firebase RTDB and Gmail OAuth configuration…";
+    }
+    if (resultsPre) resultsPre.textContent = "Running test suite…";
+
+    try {
+      const res = (await options.invoke("test_credentials")) as CredentialsTestResult;
+
+      const prodOk = !!(res?.firebase_prod?.success ?? res?.firebase?.success);
+      const devOk = !!res?.firebase_dev?.success;
+      const gmailOk = !!res?.gmail?.success;
+
+      if (iconProd) iconProd.textContent = prodOk ? "✅" : "❌";
+      if (iconDev) iconDev.textContent = devOk ? "✅" : "❌";
+      if (iconGmail) iconGmail.textContent = gmailOk ? "✅" : "❌";
+      if (iconReport) iconReport.textContent = res?.overall_success ? "✅" : "❌";
+
+      const reportLines = [
+        `============================================================`,
+        `${res?.overall_success ? "✅" : "❌"} CREDENTIALS CHECK REPORT - ${res?.timestamp || new Date().toISOString()}`,
+        `============================================================`,
+        `${prodOk ? "✅" : "❌"} [Firebase Prod] ${res?.firebase_prod?.message || res?.firebase?.message || "Not tested"}`,
+        `${devOk ? "✅" : "❌"} [Firebase Dev] ${res?.firebase_dev?.message || "Not tested"}`,
+        `${gmailOk ? "✅" : "❌"} [Gmail OAuth] ${res?.gmail?.message || "Not tested"}`,
+        `============================================================`,
+        `Raw JSON Results:`,
+        JSON.stringify(res, null, 2),
+      ].join("\n");
+
+      if (resultsPre) resultsPre.textContent = reportLines;
+
+      if (res?.overall_success) {
+        if (badge) {
+          badge.className = "status-badge running";
+          badge.textContent = "Valid";
+        }
+        if (statusText) {
+          statusText.className = "credentials-status-text";
+          statusText.textContent = "✅ Credentials verified successfully! Firebase Prod, Dev, and Gmail OAuth all valid.";
+        }
+      } else {
+        if (badge) {
+          badge.className = "status-badge unavailable";
+          badge.textContent = "Failed";
+        }
+        if (statusText) {
+          statusText.className = "credentials-status-text error";
+          statusText.textContent = "❌ Credential verification failed. Inspect details below.";
+        }
+      }
+    } catch (error) {
+      if (iconReport) iconReport.textContent = "❌";
+      if (iconProd) iconProd.textContent = "❌";
+      if (iconDev) iconDev.textContent = "❌";
+      if (iconGmail) iconGmail.textContent = "❌";
+      if (badge) {
+        badge.className = "status-badge unavailable";
+        badge.textContent = "Error";
+      }
+      if (statusText) {
+        statusText.className = "credentials-status-text error";
+        statusText.textContent = `❌ Error testing credentials: ${String(error)}`;
+      }
+      if (resultsPre) resultsPre.textContent = String(error);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  };
+
+  const fetchGmailEmails = async () => {
+    const button = doc.querySelector("#btn-fetch-emails") as HTMLButtonElement | null;
+    const badge = doc.querySelector("#gmail-badge") as HTMLElement | null;
+    const statusEl = doc.querySelector("#gmail-status") as HTMLElement | null;
+    const emptyState = doc.querySelector("#gmail-empty-state") as HTMLElement | null;
+    const listEl = doc.querySelector("#gmail-emails-list") as HTMLElement | null;
+
+    if (button) button.disabled = true;
+    if (badge) {
+      badge.className = "status-badge rebuilding";
+      badge.textContent = "Fetching…";
+    }
+    if (statusEl) {
+      statusEl.hidden = false;
+      statusEl.className = "gmail-status";
+      statusEl.textContent = "Connecting to Gmail API via gmail_oauth_client…";
+    }
+
+    try {
+      const res = (await options.invoke("list_gmail_messages")) as GmailFetchResult;
+
+      if (res?.success && Array.isArray(res.emails)) {
+        if (badge) {
+          badge.className = "status-badge running";
+          badge.textContent = "Fetched";
+        }
+        if (statusEl) {
+          statusEl.className = "gmail-status";
+          statusEl.textContent = `Retrieved top ${res.emails.length} email(s) from Gmail.`;
+        }
+        if (emptyState) emptyState.hidden = true;
+        if (listEl) {
+          listEl.hidden = false;
+          listEl.innerHTML = "";
+          for (const email of res.emails) {
+            const li = doc.createElement("li");
+            li.className = "email-item";
+
+            const header = doc.createElement("div");
+            header.className = "email-header";
+            const fromSpan = doc.createElement("span");
+            fromSpan.className = "email-from";
+            fromSpan.textContent = email.from;
+            const dateSpan = doc.createElement("span");
+            dateSpan.className = "email-date";
+            dateSpan.textContent = email.date;
+            header.appendChild(fromSpan);
+            header.appendChild(dateSpan);
+
+            const subjectDiv = doc.createElement("div");
+            subjectDiv.className = "email-subject";
+            subjectDiv.textContent = email.subject;
+
+            const snippetP = doc.createElement("p");
+            snippetP.className = "email-snippet";
+            snippetP.textContent = email.snippet;
+
+            li.appendChild(header);
+            li.appendChild(subjectDiv);
+            li.appendChild(snippetP);
+            listEl.appendChild(li);
+          }
+        }
+      } else if (res?.auth_required) {
+        if (badge) {
+          badge.className = "status-badge unavailable";
+          badge.textContent = "Auth Required";
+        }
+        if (statusEl) {
+          statusEl.className = "gmail-status error";
+          statusEl.textContent = "Authorization required. Please log into Google in your browser to grant Gmail access.";
+        }
+        if (res.auth_url) {
+          void options.openUrl(res.auth_url);
+        }
+      } else {
+        if (badge) {
+          badge.className = "status-badge unavailable";
+          badge.textContent = "Failed";
+        }
+        if (statusEl) {
+          statusEl.className = "gmail-status error";
+          statusEl.textContent = `Failed to fetch emails: ${res?.error ?? "Unknown error"}`;
+        }
+      }
+    } catch (error) {
+      if (badge) {
+        badge.className = "status-badge unavailable";
+        badge.textContent = "Error";
+      }
+      if (statusEl) {
+        statusEl.className = "gmail-status error";
+        statusEl.textContent = `Error fetching emails: ${String(error)}`;
+      }
+    } finally {
+      if (button) button.disabled = false;
+    }
+  };
+
   doc.querySelector("#btn-backup")?.addEventListener("click", () => {
     void backupRepo();
   });
@@ -384,6 +634,15 @@ export function mountApp(options: MountAppOptions) {
     button.addEventListener("click", () => {
       void startPythonRepl(button.dataset.pythonVersion ?? "");
     });
+  });
+  doc.querySelector("#btn-test-credentials")?.addEventListener("click", () => {
+    void testCredentials();
+  });
+  doc.querySelector("#btn-refresh-doc")?.addEventListener("click", () => {
+    void loadCredentialsDoc();
+  });
+  doc.querySelector("#btn-fetch-emails")?.addEventListener("click", () => {
+    void fetchGmailEmails();
   });
 
   const refreshOnFocus = () => void refreshStatus();
@@ -394,6 +653,9 @@ export function mountApp(options: MountAppOptions) {
   doc.addEventListener("visibilitychange", refreshOnVisibility);
 
   void refreshStatus();
+  if (doc.querySelector("#credentials-card")) {
+    void loadCredentialsDoc();
+  }
   const intervalId =
     refreshIntervalMs > 0
       ? timers.setInterval(() => {
@@ -410,6 +672,9 @@ export function mountApp(options: MountAppOptions) {
     backupWikiDb,
     backupPayloadDb,
     startPythonRepl,
+    loadCredentialsDoc,
+    testCredentials,
+    fetchGmailEmails,
     cardElements,
     openAccordions,
     destroy() {

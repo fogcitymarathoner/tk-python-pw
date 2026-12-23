@@ -17,7 +17,7 @@ pub(crate) struct FirebaseState(pub FirebaseClient);
 // Helper to parse simple key=value from .env files
 fn parse_env_file() -> (String, String, String) {
     let mut db_url = "https://fogcitymarathoner-default-rtdb.firebaseio.com".to_string();
-    let mut service_account = "C:\\Users\\marc\\Documents\\repos\\firebase_pw\\fogcitymarathoner-2a35f802a83d.json".to_string();
+    let mut service_account = "C:\\Users\\marc\\Documents\\repos\\firebase_pw\\credentials\\fogcitymarathoner-2a35f802a83d.json".to_string();
     let mut default_uid = "mXJ3yvoUxNUGle4v0Y1JmlKSWSQ2".to_string();
 
     let env_paths = [
@@ -38,8 +38,8 @@ fn parse_env_file() -> (String, String, String) {
                             db_url = value.to_string();
                         } else if key == "SERVICE_ACCOUNT_FILE" {
                             // If it's a relative path, make it absolute to the repo root
-                            if !value.contains('\\') && !value.contains('/') {
-                                service_account = format!("C:\\Users\\marc\\Documents\\repos\\firebase_pw\\{}", value);
+                            if !Path::new(value).is_absolute() {
+                                service_account = format!("C:\\Users\\marc\\Documents\\repos\\firebase_pw\\{}", value.replace('/', "\\"));
                             } else {
                                 service_account = value.to_string();
                             }
