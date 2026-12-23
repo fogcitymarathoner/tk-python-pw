@@ -2321,7 +2321,6 @@ function App() {
                                 <span className="calendar-day-list-meta">
                                   {sub.amount}
                                   {sub.period ? ` · ${formatPeriod(sub.period)}` : ""}
-                                  {` · ${recorded ? "Paid ✅" : "Due ⏳"}`}
                                 </span>
                               </button>
                             </div>
