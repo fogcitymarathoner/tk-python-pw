@@ -200,12 +200,13 @@ async fn update_subscription(
     period: String,
     status: String,
     recorded: bool,
+    payments: Option<Value>,
     firebase: State<'_, FirebaseState>,
 ) -> Result<(), String> {
     if !firebase.0.is_available() {
         return Err("Firebase not available".to_string());
     }
-    let data = json!({
+    let mut data = json!({
         "name": name,
         "account": account,
         "amount": amount,
@@ -215,7 +216,31 @@ async fn update_subscription(
         "status": status,
         "recorded": recorded,
     });
+    if let Some(p) = payments {
+        data["payments"] = p;
+    }
     firebase.0.update(&format!("users/{}/subscriptions/{}", uid, id), &data).await
+}
+
+#[tauri::command]
+async fn record_subscription_payment(
+    uid: String,
+    id: String,
+    period: String,
+    recorded: bool,
+    amount: Option<String>,
+    paid_at: Option<String>,
+    firebase: State<'_, FirebaseState>,
+) -> Result<(), String> {
+    if !firebase.0.is_available() {
+        return Err("Firebase not available".to_string());
+    }
+    let data = json!({
+        "recorded": recorded,
+        "paidAt": paid_at,
+        "amount": amount,
+    });
+    firebase.0.update(&format!("users/{}/subscriptions/{}/payments/{}", uid, id, period), &data).await
 }
 
 #[tauri::command]
@@ -812,35 +837,65 @@ async fn sync_all(uid: String, db: State<'_, DbState>, firebase: State<'_, Fireb
     Ok("✅ Sync Complete".to_string())
 }
 
+fn append_startup_log(step: &str) {
+    use std::io::Write;
+    let log_file = "C:\\Users\\marc\\Documents\\repos\\firebase_pw\\personal-data-startup.log";
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(log_file) {
+        let _ = writeln!(f, "{}: {}", chrono::Local::now().to_rfc3339(), step);
+    }
+}
+
 // ── Tauri Mobile & Desktop Run Config ─────────────────────────────────────
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    std::panic::set_hook(Box::new(|info| {
+        let msg = format!("PANIC: {info}");
+        let _ = std::fs::write("C:\\Users\\marc\\Documents\\repos\\firebase_pw\\personal-data-panic.txt", &msg);
+        eprintln!("{msg}");
+    }));
+
+    let _ = std::fs::write("C:\\Users\\marc\\Documents\\repos\\firebase_pw\\personal-data-startup.log", "Starting personal-data...\n");
+
+    append_startup_log("1. Parsing env file");
     let (db_url, service_account, _) = parse_env_file();
     
-    // SQLite local connection path
+    append_startup_log("2. Initializing SQLite local database");
     let db_path = "C:\\Users\\marc\\Documents\\repos\\firebase_pw\\personal_assistant.db";
-    let db_conn = db::init_db(db_path).expect("Failed to initialize SQLite local database");
+    let db_conn = match db::init_db(db_path) {
+        Ok(c) => c,
+        Err(e) => {
+            append_startup_log(&format!("ERROR init_db: {e}"));
+            panic!("Failed to initialize SQLite local database: {e}");
+        }
+    };
 
-    // Initialize Firebase client
+    append_startup_log("3. Initializing Firebase client");
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .unwrap();
     let firebase_client = rt.block_on(FirebaseClient::new(&service_account, &db_url));
 
-    tauri::Builder::default()
+    append_startup_log("4. Building Tauri app");
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(DbState(Mutex::new(db_conn)))
         .manage(FirebaseState(firebase_client))
         .setup(|app| {
+            append_startup_log("5. In setup hook");
             let app_icon = Image::from_bytes(include_bytes!("../icons/tray.png"))
                 .expect("failed to load app icon");
 
             if let Some(window) = app.get_webview_window("main") {
-                window.set_icon(app_icon.clone())?;
+                append_startup_log("5a. Setting window icon and showing window");
+                let _ = window.set_icon(app_icon.clone());
+                let _ = window.show();
+                let _ = window.set_focus();
                 #[cfg(windows)]
                 apply_taskbar_icon(&window);
+            } else {
+                append_startup_log("5b. WARNING: main window not found by get_webview_window('main')");
             }
 
             let show = MenuItem::with_id(app, "show", "Show", true, None::<&str>)?;
@@ -879,6 +934,7 @@ pub fn run() {
                 })
                 .build(app)?;
 
+            append_startup_log("6. Setup hook finished");
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -892,6 +948,7 @@ pub fn run() {
             load_subscriptions,
             add_subscription,
             update_subscription,
+            record_subscription_payment,
             delete_subscription,
             get_categories,
             get_vendors,
@@ -918,9 +975,18 @@ pub fn run() {
             swim::save_swim_workout,
             swim::delete_swim_workout,
             swim::import_swim_from_sheet
-        ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        ]);
+
+    match app.build(tauri::generate_context!()) {
+        Ok(application) => {
+            append_startup_log("7. Tauri app built successfully, running event loop");
+            application.run(|_app_handle, _event| {});
+        }
+        Err(e) => {
+            append_startup_log(&format!("ERROR building Tauri app: {e}"));
+            panic!("Error while building tauri application: {e}");
+        }
+    }
 }
 
 #[cfg(windows)]

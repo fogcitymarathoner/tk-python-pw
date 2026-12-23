@@ -33,3 +33,7 @@ hyper-util = { version = "0.1.20", features = ["client-legacy"] }
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
 
+[profile.release]
+lto = "off"
+codegen-units = 16
+

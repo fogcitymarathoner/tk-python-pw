@@ -226,6 +226,24 @@ impl ProcessManager {
             if id == AppId::GmailFilter {
                 self.stop(id)?;
                 thread::sleep(Duration::from_millis(200));
+            } else if id == AppId::PersonalData {
+                #[cfg(windows)]
+                {
+                    use windows_sys::Win32::UI::WindowsAndMessaging::{
+                        FindWindowW, SetForegroundWindow, ShowWindow, SW_RESTORE,
+                    };
+                    let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<_>>();
+                    unsafe {
+                        let window = FindWindowW(std::ptr::null(), wide("Personal Data").as_ptr());
+                        if !window.is_null() {
+                            ShowWindow(window, SW_RESTORE);
+                            SetForegroundWindow(window);
+                            return Ok(());
+                        }
+                    }
+                }
+                self.stop(id)?;
+                thread::sleep(Duration::from_millis(200));
             } else {
                 return Err(format!("{} is already running", app_name(id)));
             }

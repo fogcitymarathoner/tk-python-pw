@@ -32,6 +32,24 @@ export function formatPeriod(period?: string): string {
   return PERIOD_LABELS.monthly;
 }
 
+export function getPeriodKey(year: number, monthIndex: number): string {
+  return `${year}-${String(monthIndex + 1).padStart(2, "0")}`;
+}
+
+export function isSubscriptionRecordedForPeriod(
+  sub: SubscriptionRecord,
+  periodKey: string,
+): boolean {
+  if (sub.payments && typeof sub.payments === "object" && Object.keys(sub.payments).length > 0) {
+    if (periodKey in sub.payments) {
+      const p = sub.payments[periodKey];
+      return typeof p === "boolean" ? p : Boolean(p?.recorded);
+    }
+    return false;
+  }
+  return Boolean(sub.recorded);
+}
+
 export function periodUsesDueMonth(period?: string): boolean {
   return period === "annual" || period === "every_two_months";
 }

@@ -146,7 +146,9 @@ export function createBackend(seed: BackendSeed = {}) {
       }
       case "update_subscription": {
         const id = String(args.id);
+        const existing = state.subscriptions[id] || {};
         state.subscriptions[id] = {
+          ...existing,
           name: String(args.name ?? ""),
           account: String(args.account ?? ""),
           amount: String(args.amount ?? ""),
@@ -155,7 +157,24 @@ export function createBackend(seed: BackendSeed = {}) {
           period: (args.period as SubscriptionRecord["period"]) || "monthly",
           status: (args.status as SubscriptionRecord["status"]) || "active",
           recorded: Boolean(args.recorded),
+          payments: (args.payments as SubscriptionRecord["payments"]) ?? existing.payments,
         };
+        return;
+      }
+      case "record_subscription_payment": {
+        const id = String(args.id);
+        const period = String(args.period);
+        const recorded = Boolean(args.recorded);
+        const sub = state.subscriptions[id];
+        if (sub) {
+          sub.payments = sub.payments || {};
+          sub.payments[period] = {
+            recorded,
+            amount: args.amount ? String(args.amount) : sub.amount,
+            paidAt: recorded ? (args.paidAt ? String(args.paidAt) : new Date().toISOString()) : undefined,
+          };
+          sub.recorded = recorded;
+        }
         return;
       }
       case "delete_subscription": {

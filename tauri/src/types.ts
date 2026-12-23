@@ -35,6 +35,13 @@ export interface PasswordRecord {
 
 export type SubscriptionPeriod = "monthly" | "annual" | "every_two_months";
 
+export interface SubscriptionPaymentRecord {
+  recorded: boolean;
+  amount?: string;
+  paidAt?: string;
+  memo?: string;
+}
+
 export interface SubscriptionRecord {
   name: string;
   account: string;
@@ -44,6 +51,7 @@ export interface SubscriptionRecord {
   period?: SubscriptionPeriod;
   status?: "active" | "inactive";
   recorded?: boolean;
+  payments?: Record<string, boolean | SubscriptionPaymentRecord>;
 }
 
 export type SubStatusFilter = "active" | "inactive" | "all";

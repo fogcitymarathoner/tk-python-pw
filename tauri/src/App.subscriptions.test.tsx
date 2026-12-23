@@ -378,4 +378,40 @@ describe("Subscriptions tab", () => {
     expect(screen.getByText("Spotify")).toBeInTheDocument();
     expect(screen.queryByText("iCloud")).not.toBeInTheDocument();
   });
+
+  it("tracks subscription payments periodically (many payment entries to one subscription)", async () => {
+    const { user } = await renderApp({
+      subscriptions: {
+        gym: {
+          name: "Gym",
+          account: "Chase",
+          amount: "$50",
+          dueDate: "10th",
+          memo: "",
+          period: "monthly",
+          status: "active",
+        },
+      },
+    });
+
+    await openTab(user, /Subscriptions/);
+    await user.click(screen.getByRole("button", { name: /Calendar/ }));
+
+    // Currently on current month (Month 0), check off payment for this month
+    const badge = screen.getByText("Gym").closest(".calendar-sub-badge");
+    expect(badge).not.toHaveClass("recorded");
+
+    await user.click(screen.getByRole("checkbox", { name: "Recorded Gym" }));
+    expect(screen.getByText("Gym").closest(".calendar-sub-badge")).toHaveClass("recorded");
+
+    // Move to next month (▶)
+    await user.click(screen.getByRole("button", { name: "▶" }));
+    // Next month's Gym subscription is NOT recorded (tracked periodically!)
+    expect(screen.getByText("Gym").closest(".calendar-sub-badge")).not.toHaveClass("recorded");
+
+    // Move back to previous month (◀)
+    await user.click(screen.getByRole("button", { name: "◀" }));
+    // Previous month's Gym subscription IS still recorded!
+    expect(screen.getByText("Gym").closest(".calendar-sub-badge")).toHaveClass("recorded");
+  });
 });

@@ -30,6 +30,8 @@ import {
   rankAccountSuggestions,
   filterAndSortSubscriptions,
   getSubsForDay as findSubsForDay,
+  getPeriodKey,
+  isSubscriptionRecordedForPeriod,
   sortExpenses as sortExpenseRows,
   mostUsedCategoryForVendor,
   clampPaneWidth,
@@ -506,7 +508,8 @@ function App() {
     setSubAmount(record.amount);
     setSubMemo(record.memo);
     setSubStatus(record.status || "active");
-    setSubRecorded(!!record.recorded);
+    const currentPeriod = getPeriodKey(calYear, calMonth);
+    setSubRecorded(isSubscriptionRecordedForPeriod(record, currentPeriod));
 
     const period = record.period || "monthly";
     setSubPeriod(period);
@@ -583,6 +586,17 @@ function App() {
       ? `${subDueMonth} ${subDueDate}`
       : subDueDate;
 
+    const existingPayments = selectedSubId ? (subscriptionsMap[selectedSubId]?.payments || {}) : {};
+    const currentPeriod = getPeriodKey(calYear, calMonth);
+    const updatedPayments = {
+      ...existingPayments,
+      [currentPeriod]: {
+        recorded: subRecorded,
+        amount: subAmount,
+        paidAt: subRecorded ? new Date().toISOString() : undefined,
+      },
+    };
+
     try {
       await invoke("update_subscription", {
         uid: userUid,
@@ -595,6 +609,7 @@ function App() {
         period: subPeriod,
         status: subStatus,
         recorded: subRecorded,
+        payments: updatedPayments,
       });
       setStatusMsg(`✅ Subscription '${subName}' updated`);
       closeSubModal();
@@ -604,12 +619,33 @@ function App() {
     }
   };
 
-  const toggleSubscriptionRecorded = async (id: string, record: SubscriptionRecord, recorded: boolean) => {
+  const toggleSubscriptionRecorded = async (
+    id: string,
+    record: SubscriptionRecord,
+    recorded: boolean,
+    targetPeriodKey?: string,
+  ) => {
     const previous = subscriptionsMap[id] ?? record;
+    const period = targetPeriodKey ?? getPeriodKey(calYear, calMonth);
+    const existingPayments = previous.payments || {};
+    const updatedPayments = {
+      ...existingPayments,
+      [period]: {
+        recorded,
+        amount: previous.amount,
+        paidAt: recorded ? new Date().toISOString() : undefined,
+      },
+    };
+
     setSubscriptionsMap((current) => ({
       ...current,
-      [id]: { ...previous, recorded },
+      [id]: {
+        ...previous,
+        recorded,
+        payments: updatedPayments,
+      },
     }));
+
     try {
       await invoke("update_subscription", {
         uid: userUid,
@@ -622,8 +658,13 @@ function App() {
         period: previous.period || "monthly",
         status: previous.status || "active",
         recorded,
+        payments: updatedPayments,
       });
-      setStatusMsg(recorded ? `✅ ${previous.name} recorded` : `${previous.name} marked not recorded`);
+      setStatusMsg(
+        recorded
+          ? `✅ ${previous.name} recorded for ${period}`
+          : `${previous.name} marked not recorded for ${period}`,
+      );
     } catch (err: any) {
       setSubscriptionsMap((current) => ({ ...current, [id]: previous }));
       setStatusMsg(`❌ Error: ${err}`);
@@ -1752,7 +1793,8 @@ function App() {
                               )}
                               {accSubs.map(([id, sub]) => {
                                 const isActive = (sub.status || "active") === "active";
-                                const recorded = !!sub.recorded;
+                                const currentPeriod = getPeriodKey(calYear, calMonth);
+                                const recorded = isSubscriptionRecordedForPeriod(sub, currentPeriod);
                                 return (
                                   <div
                                     key={id}
@@ -1775,7 +1817,7 @@ function App() {
                                       justifyContent: "space-between",
                                       gap: "4px",
                                     }}
-                                    title={`${sub.account ? `[${sub.account}] ` : ""}${sub.name} - ${sub.amount} (${isActive ? "Active" : "Inactive"}${recorded ? ", recorded" : ""})`}
+                                    title={`${sub.account ? `[${sub.account}] ` : ""}${sub.name} - ${sub.amount} (${isActive ? "Active" : "Inactive"}${recorded ? `, recorded for ${currentPeriod}` : ""})`}
                                   >
                                     <input
                                       type="checkbox"
@@ -1785,7 +1827,7 @@ function App() {
                                       onClick={(e) => e.stopPropagation()}
                                       onChange={(e) => {
                                         e.stopPropagation();
-                                        void toggleSubscriptionRecorded(id, sub, e.target.checked);
+                                        void toggleSubscriptionRecorded(id, sub, e.target.checked, currentPeriod);
                                       }}
                                     />
                                     <span>{sub.name}</span>
@@ -2253,7 +2295,8 @@ function App() {
                       <div className="calendar-modal-account-subs">
                         {accSubs.map(([id, sub]) => {
                           const isActive = (sub.status || "active") === "active";
-                          const recorded = !!sub.recorded;
+                          const currentPeriod = getPeriodKey(calYear, calMonth);
+                          const recorded = isSubscriptionRecordedForPeriod(sub, currentPeriod);
                           return (
                             <div key={id} className="calendar-day-row">
                               <input
@@ -2262,7 +2305,7 @@ function App() {
                                 checked={recorded}
                                 aria-label={`Recorded ${sub.name}`}
                                 onChange={(e) => {
-                                  void toggleSubscriptionRecorded(id, sub, e.target.checked);
+                                  void toggleSubscriptionRecorded(id, sub, e.target.checked, currentPeriod);
                                 }}
                               />
                               <button
@@ -2278,6 +2321,7 @@ function App() {
                                 <span className="calendar-day-list-meta">
                                   {sub.amount}
                                   {sub.period ? ` · ${formatPeriod(sub.period)}` : ""}
+                                  {` · ${recorded ? "Paid ✅" : "Due ⏳"}`}
                                 </span>
                               </button>
                             </div>
@@ -2407,6 +2451,36 @@ function App() {
                     Recorded
                   </label>
                 </div>
+                {selectedSubId && subscriptionsMap[selectedSubId]?.payments && Object.keys(subscriptionsMap[selectedSubId].payments || {}).length > 0 && (
+                  <div className="form-group form-row-wide" style={{ marginTop: "8px" }}>
+                    <label style={{ fontWeight: "bold", fontSize: "0.85em", color: "var(--color-purple)" }}>
+                      📅 Periodic Payments (Many-to-One):
+                    </label>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginTop: "4px" }}>
+                      {Object.entries(subscriptionsMap[selectedSubId].payments || {})
+                        .sort(([a], [b]) => b.localeCompare(a))
+                        .map(([period, p]) => {
+                          const isRec = typeof p === "boolean" ? p : Boolean(p?.recorded);
+                          return (
+                            <span
+                              key={period}
+                              style={{
+                                fontSize: "0.78em",
+                                padding: "2px 7px",
+                                borderRadius: "4px",
+                                backgroundColor: isRec ? "rgba(243, 139, 168, 0.25)" : "var(--bg-input)",
+                                color: isRec ? "var(--color-red)" : "var(--text-muted)",
+                                border: `1px solid ${isRec ? "var(--color-red)" : "rgba(255, 255, 255, 0.1)"}`,
+                                fontWeight: "bold",
+                              }}
+                            >
+                              {period}: {isRec ? "Paid ✅" : "Due ⏳"}
+                            </span>
+                          );
+                        })}
+                    </div>
+                  </div>
+                )}
               </div>
               <div className="form-actions" style={{ marginTop: "20px" }}>
                 {subModalMode === "add" ? (
