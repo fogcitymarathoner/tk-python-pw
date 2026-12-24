@@ -32,6 +32,7 @@ import {
   getSubsForDay as findSubsForDay,
   getPeriodKey,
   isSubscriptionRecordedForPeriod,
+  getSubscriptionAmountForPeriod,
   sortExpenses as sortExpenseRows,
   mostUsedCategoryForVendor,
   clampPaneWidth,
@@ -185,6 +186,7 @@ function App() {
   const [calYear, setCalYear] = useState<number>(new Date().getFullYear());
   const [subStatus, setSubStatus] = useState<"active" | "inactive">("active");
   const [subRecorded, setSubRecorded] = useState<boolean>(false);
+  const [subEntryAmount, setSubEntryAmount] = useState<string>("");
   const [subStatusFilter, setSubStatusFilter] = useState<"active" | "inactive" | "all">("active");
   const [expandedCalDay, setExpandedCalDay] = useState<number | null>(null);
   const [calAccountFilter, setCalAccountFilter] = useState<string>("all");
@@ -510,6 +512,7 @@ function App() {
     setSubStatus(record.status || "active");
     const currentPeriod = getPeriodKey(calYear, calMonth);
     setSubRecorded(isSubscriptionRecordedForPeriod(record, currentPeriod));
+    setSubEntryAmount(getSubscriptionAmountForPeriod(record, currentPeriod));
 
     const period = record.period || "monthly";
     setSubPeriod(period);
@@ -538,6 +541,7 @@ function App() {
     setSubMemo("");
     setSubStatus("active");
     setSubRecorded(false);
+    setSubEntryAmount("");
     setSubModalMode("add");
     setIsSubModalOpen(true);
   };
@@ -588,12 +592,15 @@ function App() {
 
     const existingPayments = selectedSubId ? (subscriptionsMap[selectedSubId]?.payments || {}) : {};
     const currentPeriod = getPeriodKey(calYear, calMonth);
+    const existingEntry = existingPayments[currentPeriod];
+    const existingPaidAt = typeof existingEntry === "object" ? existingEntry?.paidAt : undefined;
+    const entrySpecificAmount = subEntryAmount.trim() || subAmount;
     const updatedPayments = {
       ...existingPayments,
       [currentPeriod]: {
         recorded: subRecorded,
-        amount: subAmount,
-        paidAt: subRecorded ? new Date().toISOString() : undefined,
+        amount: entrySpecificAmount,
+        paidAt: subRecorded ? (existingPaidAt || new Date().toISOString()) : undefined,
       },
     };
 
@@ -624,15 +631,21 @@ function App() {
     record: SubscriptionRecord,
     recorded: boolean,
     targetPeriodKey?: string,
+    targetAmount?: string,
   ) => {
     const previous = subscriptionsMap[id] ?? record;
     const period = targetPeriodKey ?? getPeriodKey(calYear, calMonth);
     const existingPayments = previous.payments || {};
+    const existingEntry = existingPayments[period];
+    const existingAmount = typeof existingEntry === "object" && existingEntry?.amount
+      ? existingEntry.amount
+      : previous.amount;
+    const effectiveAmount = targetAmount ?? existingAmount;
     const updatedPayments = {
       ...existingPayments,
       [period]: {
         recorded,
-        amount: previous.amount,
+        amount: effectiveAmount,
         paidAt: recorded ? new Date().toISOString() : undefined,
       },
     };
@@ -1795,6 +1808,7 @@ function App() {
                                 const isActive = (sub.status || "active") === "active";
                                 const currentPeriod = getPeriodKey(calYear, calMonth);
                                 const recorded = isSubscriptionRecordedForPeriod(sub, currentPeriod);
+                                const entryAmount = getSubscriptionAmountForPeriod(sub, currentPeriod);
                                 return (
                                   <div
                                     key={id}
@@ -1817,7 +1831,7 @@ function App() {
                                       justifyContent: "space-between",
                                       gap: "4px",
                                     }}
-                                    title={`${sub.account ? `[${sub.account}] ` : ""}${sub.name} - ${sub.amount} (${isActive ? "Active" : "Inactive"}${recorded ? `, recorded for ${currentPeriod}` : ""})`}
+                                    title={`${sub.account ? `[${sub.account}] ` : ""}${sub.name} - ${entryAmount} (${isActive ? "Active" : "Inactive"}${recorded ? `, recorded for ${currentPeriod}` : ""})`}
                                   >
                                     <input
                                       type="checkbox"
@@ -1831,7 +1845,7 @@ function App() {
                                       }}
                                     />
                                     <span>{sub.name}</span>
-                                    <span>{sub.amount}</span>
+                                    <span>{entryAmount}</span>
                                   </div>
                                 );
                               })}
@@ -2276,8 +2290,10 @@ function App() {
                     return accMap;
                   }, {} as Record<string, [string, SubscriptionRecord][]>)
                 ).map(([accName, accSubs]) => {
+                  const currentPeriod = getPeriodKey(calYear, calMonth);
                   const accTotal = accSubs.reduce((sum, [, s]) => {
-                    const n = parseFloat(String(s.amount).replace(/[^0-9.]/g, ""));
+                    const amt = getSubscriptionAmountForPeriod(s, currentPeriod);
+                    const n = parseFloat(String(amt).replace(/[^0-9.]/g, ""));
                     return isNaN(n) ? sum : sum + n;
                   }, 0);
 
@@ -2295,8 +2311,8 @@ function App() {
                       <div className="calendar-modal-account-subs">
                         {accSubs.map(([id, sub]) => {
                           const isActive = (sub.status || "active") === "active";
-                          const currentPeriod = getPeriodKey(calYear, calMonth);
                           const recorded = isSubscriptionRecordedForPeriod(sub, currentPeriod);
+                          const entryAmount = getSubscriptionAmountForPeriod(sub, currentPeriod);
                           return (
                             <div key={id} className="calendar-day-row">
                               <input
@@ -2319,7 +2335,7 @@ function App() {
                               >
                                 <span className="calendar-day-list-name">{sub.name}</span>
                                 <span className="calendar-day-list-meta">
-                                  {sub.amount}
+                                  {entryAmount}
                                   {sub.period ? ` · ${formatPeriod(sub.period)}` : ""}
                                 </span>
                               </button>
@@ -2450,6 +2466,25 @@ function App() {
                     Recorded
                   </label>
                 </div>
+                {subViewMode === "calendar" && selectedSubId && (
+                  <div className="form-group form-row-wide" style={{ background: "rgba(203, 166, 247, 0.08)", padding: "8px 10px", borderRadius: "6px", border: "1px solid rgba(203, 166, 247, 0.2)", marginTop: "4px" }}>
+                    <label htmlFor="sub-entry-amount" style={{ fontWeight: "bold", color: "var(--color-purple)" }}>
+                      📅 Entry Amount for {MONTHS[calMonth]} {calYear}:
+                    </label>
+                    <input
+                      id="sub-entry-amount"
+                      type="text"
+                      className="input-field"
+                      value={subEntryAmount}
+                      onChange={(e) => setSubEntryAmount(e.target.value)}
+                      placeholder={subAmount || "$0.00"}
+                      style={{ marginTop: "4px" }}
+                    />
+                    <small style={{ color: "var(--text-muted)", fontSize: "0.8em", marginTop: "2px", display: "block" }}>
+                      This calendar entry's specific amount (overrides base template amount for this period).
+                    </small>
+                  </div>
+                )}
                 {selectedSubId && subscriptionsMap[selectedSubId]?.payments && Object.keys(subscriptionsMap[selectedSubId].payments || {}).length > 0 && (
                   <div className="form-group form-row-wide" style={{ marginTop: "8px" }}>
                     <label style={{ fontWeight: "bold", fontSize: "0.85em", color: "var(--color-purple)" }}>
@@ -2460,6 +2495,7 @@ function App() {
                         .sort(([a], [b]) => b.localeCompare(a))
                         .map(([period, p]) => {
                           const isRec = typeof p === "boolean" ? p : Boolean(p?.recorded);
+                          const amt = typeof p === "object" && p?.amount ? p.amount : subAmount;
                           return (
                             <span
                               key={period}
@@ -2473,7 +2509,7 @@ function App() {
                                 fontWeight: "bold",
                               }}
                             >
-                              {period}: {isRec ? "Paid ✅" : "Due ⏳"}
+                              {period}: {amt} {isRec ? "Paid ✅" : "Due ⏳"}
                             </span>
                           );
                         })}

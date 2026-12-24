@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { invoke } from "./test/mocks/tauri";
 import { sampleSubscriptions } from "./test/fixtures";
 import { activePanel, openTab, renderApp } from "./test/renderApp";
+import { getPeriodKey } from "./lib/appLogic";
 
 describe("Subscriptions tab", () => {
   async function openSubs() {
@@ -413,5 +414,58 @@ describe("Subscriptions tab", () => {
     await user.click(screen.getByRole("button", { name: "◀" }));
     // Previous month's Gym subscription IS still recorded!
     expect(screen.getByText("Gym").closest(".calendar-sub-badge")).toHaveClass("recorded");
+  });
+
+  it("allows calendar entries to have their own amounts distinct from the base subscription", async () => {
+    const currentPeriod = getPeriodKey(new Date().getFullYear(), new Date().getMonth());
+    const { user, backend } = await renderApp({
+      subscriptions: {
+        electric: {
+          name: "Electric",
+          account: "Chase",
+          amount: "$100",
+          dueDate: "20th",
+          memo: "",
+          period: "monthly",
+          status: "active",
+          payments: {
+            [currentPeriod]: {
+              recorded: true,
+              amount: "$142.50",
+            },
+          },
+        },
+      },
+    });
+
+    await openTab(user, /Subscriptions/);
+    await user.click(screen.getByRole("button", { name: /Calendar/ }));
+
+    // Calendar entry displays its OWN amount ($142.50), not the base amount ($100)
+    expect(screen.getByText("$142.50")).toBeInTheDocument();
+
+    // Click day 20 to view in day modal
+    await user.click(screen.getByText("20"));
+    const modal = document.querySelector(".calendar-day-modal") as HTMLElement;
+    expect(within(modal).getAllByText(/\$142\.50/)).toHaveLength(2);
+    expect(within(modal).getByText(/1 subscription · \$142\.50/)).toBeInTheDocument();
+
+    // Click the item in the modal to edit this month's amount
+    await user.click(within(modal).getByText("Electric"));
+    const editModal = screen.getByText("📋 Edit Subscription").closest(".modal-content") as HTMLElement;
+    const entryAmountInput = within(editModal).getByLabelText(/Entry Amount/);
+    expect(entryAmountInput).toHaveValue("$142.50");
+
+    // Change entry-specific amount to $155.00
+    await user.clear(entryAmountInput);
+    await user.type(entryAmountInput, "$155.00");
+    await user.click(within(editModal).getByRole("button", { name: /Update/ }));
+
+    // Verify backend received the updated entry-specific amount
+    await waitFor(() => {
+      const p = backend.state.subscriptions.electric.payments?.[currentPeriod];
+      const amt = typeof p === "object" ? p?.amount : undefined;
+      expect(amt).toBe("$155.00");
+    });
   });
 });

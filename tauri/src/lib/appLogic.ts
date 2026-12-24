@@ -50,6 +50,21 @@ export function isSubscriptionRecordedForPeriod(
   return Boolean(sub.recorded);
 }
 
+export function getSubscriptionAmountForPeriod(
+  sub: SubscriptionRecord,
+  periodKey: string,
+): string {
+  if (sub.payments && typeof sub.payments === "object" && Object.keys(sub.payments).length > 0) {
+    if (periodKey in sub.payments) {
+      const p = sub.payments[periodKey];
+      if (typeof p === "object" && p !== null && p.amount !== undefined && p.amount !== null && p.amount.trim() !== "") {
+        return p.amount.trim();
+      }
+    }
+  }
+  return sub.amount;
+}
+
 export function periodUsesDueMonth(period?: string): boolean {
   return period === "annual" || period === "every_two_months";
 }
