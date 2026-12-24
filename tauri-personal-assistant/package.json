@@ -9,7 +9,7 @@
     "build:desktop": "node scripts/build-desktop.mjs",
     "preview": "vite preview",
     "tauri": "tauri",
-    "test": "jest",
+    "test": "jest --coverage",
     "test:coverage": "jest --coverage",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui"

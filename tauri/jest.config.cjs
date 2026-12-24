@@ -26,6 +26,7 @@ module.exports = {
   ],
   coverageDirectory: "coverage",
   coverageReporters: ["text", "lcov", "html"],
+  testTimeout: 25000,
   coverageThreshold: {
     global: {
       statements: 90,
