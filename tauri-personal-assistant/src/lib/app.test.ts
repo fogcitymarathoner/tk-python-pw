@@ -724,4 +724,122 @@ describe("mountApp", () => {
     expect(backend.openUrl).toHaveBeenCalledWith("https://accounts.google.com/o/oauth2/auth?test=1");
     controller.destroy();
   });
+
+  it("handles missing credentials files and refreshes doc on button click", async () => {
+    const backend = createBackend();
+    backend.invoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "get_credentials_doc") {
+        return {
+          firebase: { exists: false, file_name: "prod.json" },
+          firebase_dev: { exists: false, file_name: "dev.json" },
+          gmail: { exists: false, file_name: "client.json" },
+        };
+      }
+      if (cmd === "get_all_status") return [wiki];
+      return {};
+    });
+
+    const { controller } = await mount(backend);
+    await waitFor(() => {
+      expect(document.querySelector("#credentials-badge")).toHaveTextContent("Missing Files");
+    });
+    expect(document.querySelector("#icon-fb-prod")).toHaveTextContent("❌");
+    expect(document.querySelector("#icon-fb-dev")).toHaveTextContent("❌");
+    expect(document.querySelector("#icon-gmail")).toHaveTextContent("❌");
+
+    const refreshBtn = document.querySelector("#btn-refresh-doc") as HTMLButtonElement;
+    fireEvent.click(refreshBtn);
+    await waitFor(() => {
+      expect(backend.invoke).toHaveBeenCalledWith("get_credentials_doc");
+    });
+
+    controller.destroy();
+  });
+
+  it("handles credentials test reporting overall_success false", async () => {
+    const backend = createBackend();
+    backend.invoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "test_credentials") {
+        return {
+          overall_success: false,
+          firebase_prod: { success: false, message: "RTDB down" },
+          firebase_dev: { success: false, message: "Dev RTDB down" },
+          gmail: { success: false, message: "Missing secret" },
+        };
+      }
+      if (cmd === "get_all_status") return [wiki];
+      if (cmd === "get_credentials_doc") return { firebase: { exists: true }, gmail: { exists: true } };
+      return {};
+    });
+
+    const { controller } = await mount(backend);
+    const testBtn = document.querySelector("#btn-test-credentials") as HTMLButtonElement;
+    fireEvent.click(testBtn);
+
+    await waitFor(() => {
+      expect(document.querySelector("#credentials-badge")).toHaveTextContent("Failed");
+    });
+    expect(document.querySelector("#icon-report-title")).toHaveTextContent("❌");
+    expect(document.querySelector("#icon-fb-prod")).toHaveTextContent("❌");
+    expect(document.querySelector("#icon-fb-dev")).toHaveTextContent("❌");
+    expect(document.querySelector("#icon-gmail")).toHaveTextContent("❌");
+    expect(document.querySelector("#credentials-status-text")).toHaveTextContent("Credential verification failed");
+
+    controller.destroy();
+  });
+
+  it("handles Gmail fetch failure responses and unexpected errors", async () => {
+    const backend = createBackend();
+    backend.invoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "list_gmail_messages") {
+        return {
+          success: false,
+          error: "Quota exceeded",
+        };
+      }
+      if (cmd === "get_all_status") return [wiki];
+      if (cmd === "get_credentials_doc") return { firebase: { exists: true }, gmail: { exists: true } };
+      return {};
+    });
+
+    const { controller } = await mount(backend);
+    const fetchBtn = document.querySelector("#btn-fetch-emails") as HTMLButtonElement;
+    fireEvent.click(fetchBtn);
+
+    await waitFor(() => {
+      expect(document.querySelector("#gmail-badge")).toHaveTextContent("Failed");
+    });
+    expect(document.querySelector("#gmail-status")).toHaveTextContent("Failed to fetch emails: Quota exceeded");
+
+    // Test exception branch
+    backend.invoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "list_gmail_messages") {
+        throw new Error("Network timeout");
+      }
+      if (cmd === "get_all_status") return [wiki];
+      return {};
+    });
+
+    fireEvent.click(fetchBtn);
+    await waitFor(() => {
+      expect(document.querySelector("#gmail-badge")).toHaveTextContent("Error");
+    });
+    expect(document.querySelector("#gmail-status")).toHaveTextContent("Error fetching emails: Error: Network timeout");
+
+    controller.destroy();
+  });
+
+  it("early returns when card elements are absent", async () => {
+    document.body.innerHTML = `<section id="apps"></section>`;
+    const backend = createBackend();
+    const controller = mountApp({
+      invoke: backend.invoke,
+      openUrl: backend.openUrl,
+    });
+    await controller.loadCredentialsDoc();
+    await controller.testCredentials();
+    await controller.fetchGmailEmails();
+    expect(backend.invoke).toHaveBeenCalledTimes(1);
+    controller.destroy();
+  });
 });
