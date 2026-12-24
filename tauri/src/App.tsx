@@ -1790,67 +1790,51 @@ function App() {
                             {daySubs.length} subscriptions
                           </button>
                         ) : (
-                          Object.entries(
-                            previewSubs.reduce((accMap, item) => {
-                              const acc = item[1].account?.trim() || "Unassigned";
-                              if (!accMap[acc]) accMap[acc] = [];
-                              accMap[acc].push(item);
-                              return accMap;
-                            }, {} as Record<string, [string, SubscriptionRecord][]>)
-                          ).map(([accName, accSubs]) => (
-                            <div key={accName} className="calendar-day-account-group" style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                              {previewSubs.length > 1 && (
-                                <span className="calendar-day-account-label" title={`Account: ${accName}`}>
-                                  🏦 {accName}:
-                                </span>
-                              )}
-                              {accSubs.map(([id, sub]) => {
-                                const isActive = (sub.status || "active") === "active";
-                                const currentPeriod = getPeriodKey(calYear, calMonth);
-                                const recorded = isSubscriptionRecordedForPeriod(sub, currentPeriod);
-                                const entryAmount = getSubscriptionAmountForPeriod(sub, currentPeriod);
-                                return (
-                                  <div
-                                    key={id}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleSubscriptionSelect(id, sub);
-                                    }}
-                                    className={`calendar-sub-badge ${isActive ? "active" : "inactive"}${recorded ? " recorded" : ""}`}
-                                    style={{
-                                      fontSize: "0.8em",
-                                      padding: "2px 5px",
-                                      borderRadius: "3px",
-                                      cursor: "pointer",
-                                      whiteSpace: "nowrap",
-                                      overflow: "hidden",
-                                      textOverflow: "ellipsis",
-                                      fontWeight: "bold",
-                                      display: "flex",
-                                      alignItems: "center",
-                                      justifyContent: "space-between",
-                                      gap: "4px",
-                                    }}
-                                    title={`${sub.account ? `[${sub.account}] ` : ""}${sub.name} - ${entryAmount} (${isActive ? "Active" : "Inactive"}${recorded ? `, recorded for ${currentPeriod}` : ""})`}
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      className="calendar-recorded-check"
-                                      checked={recorded}
-                                      aria-label={`Recorded ${sub.name}`}
-                                      onClick={(e) => e.stopPropagation()}
-                                      onChange={(e) => {
-                                        e.stopPropagation();
-                                        void toggleSubscriptionRecorded(id, sub, e.target.checked, currentPeriod);
-                                      }}
-                                    />
-                                    <span>{sub.name}</span>
-                                    <span>{entryAmount}</span>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          ))
+                          previewSubs.map(([id, sub]) => {
+                            const isActive = (sub.status || "active") === "active";
+                            const currentPeriod = getPeriodKey(calYear, calMonth);
+                            const recorded = isSubscriptionRecordedForPeriod(sub, currentPeriod);
+                            const entryAmount = getSubscriptionAmountForPeriod(sub, currentPeriod);
+                            return (
+                              <div
+                                key={id}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleSubscriptionSelect(id, sub);
+                                }}
+                                className={`calendar-sub-badge ${isActive ? "active" : "inactive"}${recorded ? " recorded" : ""}`}
+                                style={{
+                                  fontSize: "0.8em",
+                                  padding: "2px 5px",
+                                  borderRadius: "3px",
+                                  cursor: "pointer",
+                                  whiteSpace: "nowrap",
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                  fontWeight: "bold",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "space-between",
+                                  gap: "4px",
+                                }}
+                                title={`${sub.name} - ${entryAmount} (${isActive ? "Active" : "Inactive"}${recorded ? `, recorded for ${currentPeriod}` : ""})`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  className="calendar-recorded-check"
+                                  checked={recorded}
+                                  aria-label={`Recorded ${sub.name}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  onChange={(e) => {
+                                    e.stopPropagation();
+                                    void toggleSubscriptionRecorded(id, sub, e.target.checked, currentPeriod);
+                                  }}
+                                />
+                                <span>{sub.name}</span>
+                                <span>{entryAmount}</span>
+                              </div>
+                            );
+                          })
                         )}
                       </div>
                     </div>
@@ -2365,112 +2349,18 @@ function App() {
               <button className="modal-close-btn" onClick={closeSubModal}>✕</button>
             </div>
             <div className="modal-body">
-              <div className="form-grid">
-                <div className="form-group">
-                  <label>Service:</label>
-                  <input
-                    type="text"
-                    className="input-field"
-                    value={subName}
-                    onChange={(e) => setSubName(e.target.value)}
-                  />
-                </div>
-                <div className="form-group">
-                  <label>Account:</label>
-                  <input
-                    type="text"
-                    className="input-field"
-                    value={subAccount}
-                    onChange={(e) => setSubAccount(e.target.value)}
-                  />
-                </div>
-                <div className="form-group">
-                  <label>Amount:</label>
-                  <input
-                    type="text"
-                    className="input-field"
-                    value={subAmount}
-                    onChange={(e) => setSubAmount(e.target.value)}
-                  />
-                </div>
-                <div className="form-group">
-                  <label>Period:</label>
-                  <select
-                    className="input-field"
-                    value={subPeriod}
-                    onChange={(e) => setSubPeriod(e.target.value as SubscriptionPeriod)}
-                  >
-                    <option value="monthly">Monthly</option>
-                    <option value="every_two_months">Every two months</option>
-                    <option value="annual">Annual</option>
-                  </select>
-                </div>
-                {periodUsesDueMonth(subPeriod) && (
-                  <div className="form-group">
-                    <label>Due Month:</label>
-                    <select
-                      className="input-field"
-                      value={subDueMonth}
-                      onChange={(e) => setSubDueMonth(e.target.value)}
-                    >
-                      {MONTHS.map((m) => (
-                        <option key={m} value={m}>
-                          {m}
-                        </option>
-                      ))}
-                    </select>
+              {subViewMode === "calendar" && subModalMode === "edit" ? (
+                <div className="form-grid" style={{ gridTemplateColumns: "1fr" }}>
+                  <div style={{ marginBottom: "6px" }}>
+                    <span style={{ fontSize: "1.05em", fontWeight: "bold", color: "var(--color-purple)" }}>
+                      {subName}
+                    </span>
+                    <span style={{ color: "var(--text-muted)", fontSize: "0.9em", marginLeft: "8px" }}>
+                      · {MONTHS[calMonth]} {calYear} Payment
+                    </span>
                   </div>
-                )}
-                <div className="form-group">
-                  <label>{periodUsesDueMonth(subPeriod) ? "Due Day:" : "Due Date:"}</label>
-                  <select
-                    className="input-field"
-                    value={subDueDate}
-                    onChange={(e) => setSubDueDate(e.target.value)}
-                  >
-                    <option value="">-- Select Day --</option>
-                    {Array.from({ length: 31 }, (_, i) => {
-                      const dayStr = getOrdinalDay(i + 1);
-                      return (
-                        <option key={dayStr} value={dayStr}>
-                          {dayStr}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-                <div className="form-group form-row-wide">
-                  <label>Memo:</label>
-                  <input
-                    type="text"
-                    className="input-field"
-                    value={subMemo}
-                    onChange={(e) => setSubMemo(e.target.value)}
-                  />
-                </div>
-                <div className="form-group">
-                  <label>Status:</label>
-                  <StatusSwitch
-                    checked={subStatus === "active"}
-                    ariaLabel="Status"
-                    onToggle={() => setSubStatus(subStatus === "active" ? "inactive" : "active")}
-                  />
-                </div>
-                <div className="form-group">
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={subRecorded}
-                      onChange={(e) => setSubRecorded(e.target.checked)}
-                    />
-                    Recorded
-                  </label>
-                </div>
-                {subViewMode === "calendar" && selectedSubId && (
-                  <div className="form-group form-row-wide" style={{ background: "rgba(203, 166, 247, 0.08)", padding: "8px 10px", borderRadius: "6px", border: "1px solid rgba(203, 166, 247, 0.2)", marginTop: "4px" }}>
-                    <label htmlFor="sub-entry-amount" style={{ fontWeight: "bold", color: "var(--color-purple)" }}>
-                      📅 Entry Amount for {MONTHS[calMonth]} {calYear}:
-                    </label>
+                  <div className="form-group">
+                    <label htmlFor="sub-entry-amount">Amount:</label>
                     <input
                       id="sub-entry-amount"
                       type="text"
@@ -2478,45 +2368,154 @@ function App() {
                       value={subEntryAmount}
                       onChange={(e) => setSubEntryAmount(e.target.value)}
                       placeholder={subAmount || "$0.00"}
-                      style={{ marginTop: "4px" }}
                     />
-                    <small style={{ color: "var(--text-muted)", fontSize: "0.8em", marginTop: "2px", display: "block" }}>
-                      This calendar entry's specific amount (overrides base template amount for this period).
-                    </small>
                   </div>
-                )}
-                {selectedSubId && subscriptionsMap[selectedSubId]?.payments && Object.keys(subscriptionsMap[selectedSubId].payments || {}).length > 0 && (
-                  <div className="form-group form-row-wide" style={{ marginTop: "8px" }}>
-                    <label style={{ fontWeight: "bold", fontSize: "0.85em", color: "var(--color-purple)" }}>
-                      📅 Periodic Payments (Many-to-One):
+                  <div className="form-group">
+                    <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontWeight: "bold" }}>
+                      <input
+                        type="checkbox"
+                        checked={subRecorded}
+                        onChange={(e) => setSubRecorded(e.target.checked)}
+                      />
+                      Recorded
                     </label>
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginTop: "4px" }}>
-                      {Object.entries(subscriptionsMap[selectedSubId].payments || {})
-                        .sort(([a], [b]) => b.localeCompare(a))
-                        .map(([period, p]) => {
-                          const isRec = typeof p === "boolean" ? p : Boolean(p?.recorded);
-                          const amt = typeof p === "object" && p?.amount ? p.amount : subAmount;
-                          return (
-                            <span
-                              key={period}
-                              style={{
-                                fontSize: "0.78em",
-                                padding: "2px 7px",
-                                borderRadius: "4px",
-                                backgroundColor: isRec ? "rgba(243, 139, 168, 0.25)" : "var(--bg-input)",
-                                color: isRec ? "var(--color-red)" : "var(--text-muted)",
-                                border: `1px solid ${isRec ? "var(--color-red)" : "rgba(255, 255, 255, 0.1)"}`,
-                                fontWeight: "bold",
-                              }}
-                            >
-                              {period}: {amt} {isRec ? "Paid ✅" : "Due ⏳"}
-                            </span>
-                          );
-                        })}
-                    </div>
                   </div>
-                )}
-              </div>
+                </div>
+              ) : (
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label>Service:</label>
+                    <input
+                      type="text"
+                      className="input-field"
+                      value={subName}
+                      onChange={(e) => setSubName(e.target.value)}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>Account:</label>
+                    <input
+                      type="text"
+                      className="input-field"
+                      value={subAccount}
+                      onChange={(e) => setSubAccount(e.target.value)}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>Amount:</label>
+                    <input
+                      type="text"
+                      className="input-field"
+                      value={subAmount}
+                      onChange={(e) => setSubAmount(e.target.value)}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>Period:</label>
+                    <select
+                      className="input-field"
+                      value={subPeriod}
+                      onChange={(e) => setSubPeriod(e.target.value as SubscriptionPeriod)}
+                    >
+                      <option value="monthly">Monthly</option>
+                      <option value="every_two_months">Every two months</option>
+                      <option value="annual">Annual</option>
+                    </select>
+                  </div>
+                  {periodUsesDueMonth(subPeriod) && (
+                    <div className="form-group">
+                      <label>Due Month:</label>
+                      <select
+                        className="input-field"
+                        value={subDueMonth}
+                        onChange={(e) => setSubDueMonth(e.target.value)}
+                      >
+                        {MONTHS.map((m) => (
+                          <option key={m} value={m}>
+                            {m}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  <div className="form-group">
+                    <label>{periodUsesDueMonth(subPeriod) ? "Due Day:" : "Due Date:"}</label>
+                    <select
+                      className="input-field"
+                      value={subDueDate}
+                      onChange={(e) => setSubDueDate(e.target.value)}
+                    >
+                      <option value="">-- Select Day --</option>
+                      {Array.from({ length: 31 }, (_, i) => {
+                        const dayStr = getOrdinalDay(i + 1);
+                        return (
+                          <option key={dayStr} value={dayStr}>
+                            {dayStr}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                  <div className="form-group form-row-wide">
+                    <label>Memo:</label>
+                    <input
+                      type="text"
+                      className="input-field"
+                      value={subMemo}
+                      onChange={(e) => setSubMemo(e.target.value)}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>Status:</label>
+                    <StatusSwitch
+                      checked={subStatus === "active"}
+                      ariaLabel="Status"
+                      onToggle={() => setSubStatus(subStatus === "active" ? "inactive" : "active")}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={subRecorded}
+                        onChange={(e) => setSubRecorded(e.target.checked)}
+                      />
+                      Recorded
+                    </label>
+                  </div>
+                  {selectedSubId && subscriptionsMap[selectedSubId]?.payments && Object.keys(subscriptionsMap[selectedSubId].payments || {}).length > 0 && (
+                    <div className="form-group form-row-wide" style={{ marginTop: "8px" }}>
+                      <label style={{ fontWeight: "bold", fontSize: "0.85em", color: "var(--color-purple)" }}>
+                        📅 Periodic Payments (Many-to-One):
+                      </label>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginTop: "4px" }}>
+                        {Object.entries(subscriptionsMap[selectedSubId].payments || {})
+                          .sort(([a], [b]) => b.localeCompare(a))
+                          .map(([period, p]) => {
+                            const isRec = typeof p === "boolean" ? p : Boolean(p?.recorded);
+                            const amt = typeof p === "object" && p?.amount ? p.amount : subAmount;
+                            return (
+                              <span
+                                key={period}
+                                style={{
+                                  fontSize: "0.78em",
+                                  padding: "2px 7px",
+                                  borderRadius: "4px",
+                                  backgroundColor: isRec ? "rgba(243, 139, 168, 0.25)" : "var(--bg-input)",
+                                  color: isRec ? "var(--color-red)" : "var(--text-muted)",
+                                  border: `1px solid ${isRec ? "var(--color-red)" : "rgba(255, 255, 255, 0.1)"}`,
+                                  fontWeight: "bold",
+                                }}
+                              >
+                                {period}: {amt} {isRec ? "Paid ✅" : "Due ⏳"}
+                              </span>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="form-actions" style={{ marginTop: "20px" }}>
                 {subModalMode === "add" ? (
                   <button className="btn-primary" onClick={handleAddSubscription}>➕ Add</button>

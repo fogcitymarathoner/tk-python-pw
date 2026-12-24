@@ -453,8 +453,13 @@ describe("Subscriptions tab", () => {
     // Click the item in the modal to edit this month's amount
     await user.click(within(modal).getByText("Electric"));
     const editModal = screen.getByText("📋 Edit Subscription").closest(".modal-content") as HTMLElement;
-    const entryAmountInput = within(editModal).getByLabelText(/Entry Amount/);
+
+    // Calendar form should JUST have payment fields - amount, recorded
+    expect(within(editModal).queryByLabelText("Service:")).not.toBeInTheDocument();
+    expect(within(editModal).queryByLabelText("Account:")).not.toBeInTheDocument();
+    const entryAmountInput = within(editModal).getByLabelText("Amount:");
     expect(entryAmountInput).toHaveValue("$142.50");
+    expect(within(editModal).getByRole("checkbox", { name: "Recorded" })).toBeInTheDocument();
 
     // Change entry-specific amount to $155.00
     await user.clear(entryAmountInput);
