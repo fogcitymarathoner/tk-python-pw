@@ -156,8 +156,25 @@ async fn test_credentials() -> Result<serde_json::Value, String> {
 }
 
 #[tauri::command]
-async fn list_gmail_messages() -> Result<serde_json::Value, String> {
-    tauri::async_runtime::spawn_blocking(credentials::list_gmail_messages)
+async fn list_gmail_messages(
+    limit: Option<u32>,
+    label: Option<String>,
+) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || credentials::list_gmail_messages(limit, label))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn delete_gmail_message(id: String) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || credentials::delete_gmail_message(&id))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn get_email_filters(file_name: Option<String>) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || credentials::get_email_filters(file_name))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -254,7 +271,9 @@ pub fn run() {
             start_python_repl,
             get_credentials_doc,
             test_credentials,
-            list_gmail_messages
+            list_gmail_messages,
+            delete_gmail_message,
+            get_email_filters
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {

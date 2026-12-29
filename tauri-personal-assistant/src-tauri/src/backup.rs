@@ -419,9 +419,23 @@ ssl:
 
     #[test]
     fn zips_a_dump_with_deflate() {
-        let dir = std::env::temp_dir().join(format!("wiki-backup-test-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let unique_id = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let base_dir = std::env::var("CARGO_TARGET_TMPDIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| {
+                let p = PathBuf::from("target").join("tmp");
+                let _ = std::fs::create_dir_all(&p);
+                if p.is_dir() {
+                    p
+                } else {
+                    std::env::temp_dir()
+                }
+            });
+        let dir = base_dir.join(format!("wiki-backup-test-{}-{}", std::process::id(), unique_id));
+        let _ = std::fs::create_dir_all(&dir);
         let dump = dir.join("wikijs.sql");
         std::fs::write(&dump, b"CREATE TABLE pages(id int);").unwrap();
         let zip_path = dir.join("wikijs.zip");

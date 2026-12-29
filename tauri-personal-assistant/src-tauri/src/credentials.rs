@@ -92,8 +92,32 @@ pub fn test_credentials() -> Result<Value, String> {
     run_python_service("test", &[])
 }
 
-pub fn list_gmail_messages() -> Result<Value, String> {
-    run_python_service("emails", &[])
+pub fn list_gmail_messages(limit: Option<u32>, label: Option<String>) -> Result<Value, String> {
+    let limit_str = limit.unwrap_or(10).to_string();
+    let label_str = label.unwrap_or_else(|| "INBOX".to_string());
+    run_python_service("emails", &["--limit", &limit_str, "--label", &label_str])
+}
+
+pub fn delete_gmail_message(id: &str) -> Result<Value, String> {
+    run_python_service("delete_email", &[id])
+}
+
+pub fn get_email_filters(file_name: Option<String>) -> Result<Value, String> {
+    let root = find_repo_root();
+    let filter_dir = root.join("tauri-email-filters");
+    let available_files = vec!["mailFiltersFog.xml".to_string(), "mailFiltersRRG.xml".to_string()];
+    let target_file = file_name.unwrap_or_else(|| "mailFiltersFog.xml".to_string());
+    let path = filter_dir.join(&target_file);
+    if !path.exists() {
+        return Err(format!("Filter file not found: {}", path.display()));
+    }
+    let content = std::fs::read_to_string(&path)
+        .map_err(|e| format!("Failed to read filter file {}: {}", path.display(), e))?;
+    Ok(serde_json::json!({
+        "file": target_file,
+        "available_files": available_files,
+        "content": content,
+    }))
 }
 
 #[cfg(test)]
@@ -115,5 +139,22 @@ mod tests {
         assert_eq!(val["firebase_dev"]["exists"], true);
         assert_eq!(val["firebase_dev"]["project_id"], "fogcitymarathoner-dev");
         assert_eq!(val["gmail"]["exists"], true);
+    }
+
+    #[test]
+    fn get_email_filters_runs() {
+        let result = get_email_filters(None);
+        assert!(result.is_ok(), "Error: {:?}", result.err());
+        let val = result.unwrap();
+        assert_eq!(val["file"], "mailFiltersFog.xml");
+        assert!(val["content"].as_str().unwrap().contains("<feed"));
+    }
+
+    #[test]
+    fn delete_gmail_message_runs() {
+        let result = run_python_service("delete_email", &["test_msg_id", "--non-interactive"]);
+        assert!(result.is_ok(), "Error: {:?}", result.err());
+        let val = result.unwrap();
+        assert!(val["auth_required"].as_bool() == Some(true) || val["id"] == "test_msg_id");
     }
 }

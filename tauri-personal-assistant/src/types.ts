@@ -75,15 +75,27 @@ export interface GmailEmail {
   id: string;
   subject: string;
   from: string;
+  to?: string;
   date: string;
   snippet: string;
+  labels?: string[];
 }
 
 export interface GmailFetchResult {
   success: boolean;
   count?: number;
+  label?: string;
   emails?: GmailEmail[];
   auth_required?: boolean;
   auth_url?: string;
   error?: string;
+}
+
+export interface GmailDeleteResult {
+  success: boolean;
+  id?: string;
+  action?: string;
+  error?: string;
+  auth_required?: boolean;
+  auth_url?: string;
 }

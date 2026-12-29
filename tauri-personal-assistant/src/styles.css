@@ -386,6 +386,154 @@ button:disabled {
   background: #d93025;
 }
 
+.btn-test-filters {
+  color: #8ab4f8;
+  background: rgba(138, 180, 248, 0.15);
+  border: 1px solid rgba(138, 180, 248, 0.35);
+}
+
+.btn-test-filters:hover:not(:disabled) {
+  background: rgba(138, 180, 248, 0.25);
+  border-color: rgba(138, 180, 248, 0.5);
+}
+
+.filter-test-section {
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  background: rgba(0, 0, 0, 0.15);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+}
+
+.filter-test-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.select-filter-file {
+  background: #202124;
+  color: #e8eaed;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  padding: 0.3rem 0.55rem;
+  font-size: 0.8rem;
+  cursor: pointer;
+  outline: none;
+}
+
+.select-filter-file:focus {
+  border-color: #8ab4f8;
+}
+
+.filter-test-summary {
+  margin-top: 0.5rem;
+  font-size: 0.82rem;
+  color: #8ab4f8;
+}
+
+.email-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.4rem;
+}
+
+.email-label-badge {
+  font-size: 0.72rem;
+  font-weight: 500;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #bdc1c6;
+  letter-spacing: 0.02em;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.email-label-badge.label-inbox {
+  background: rgba(138, 180, 248, 0.18);
+  color: #8ab4f8;
+  border-color: rgba(138, 180, 248, 0.3);
+}
+
+.email-label-badge.label-unread {
+  background: rgba(129, 201, 149, 0.18);
+  color: #81c995;
+  border-color: rgba(129, 201, 149, 0.3);
+}
+
+.email-label-badge.label-important,
+.email-label-badge.label-starred {
+  background: rgba(253, 214, 99, 0.18);
+  color: #fdd663;
+  border-color: rgba(253, 214, 99, 0.3);
+}
+
+.email-label-badge.label-trash,
+.email-label-badge.label-spam {
+  background: rgba(234, 67, 53, 0.18);
+  color: #f28b82;
+  border-color: rgba(234, 67, 53, 0.3);
+}
+
+.email-label-badge.label-custom {
+  background: rgba(218, 165, 32, 0.15);
+  color: #fcd34d;
+  border-color: rgba(218, 165, 32, 0.25);
+}
+
+.email-filter-match-box {
+  margin-top: 0.6rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.78rem;
+}
+
+.email-filter-match-box.matched {
+  background: rgba(129, 201, 149, 0.1);
+  border: 1px solid rgba(129, 201, 149, 0.3);
+}
+
+.email-filter-match-box.no-match {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  color: #9aa0a6;
+}
+
+.filter-match-header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.25rem;
+}
+
+.filter-match-tag {
+  font-weight: 600;
+  color: #81c995;
+}
+
+.filter-match-reason {
+  color: #bdc1c6;
+  font-style: italic;
+}
+
+.filter-match-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.25rem;
+}
+
+.filter-action-chip {
+  background: rgba(138, 180, 248, 0.15);
+  color: #8ab4f8;
+  padding: 0.12rem 0.4rem;
+  border-radius: 3px;
+  font-size: 0.74rem;
+}
+
 .credentials-doc {
   display: grid;
   grid-template-columns: 1fr;
@@ -474,6 +622,69 @@ button:disabled {
   word-break: break-word;
 }
 
+.gmail-controls {
+  margin: 0.75rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 0.75rem 0.85rem;
+}
+
+.control-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.control-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #bdc1c6;
+  min-width: 3.5rem;
+}
+
+.select-gmail-label {
+  background: #202124;
+  color: #e8eaed;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.82rem;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.select-gmail-label:focus {
+  border-color: #8ab4f8;
+}
+
+.radio-options {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.radio-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  cursor: pointer;
+  font-size: 0.82rem;
+  color: #e8eaed;
+  user-select: none;
+}
+
+.radio-label input[type="radio"] {
+  cursor: pointer;
+  accent-color: #ea4335;
+}
+
 .gmail-status {
   margin-top: 0.75rem;
   font-size: 0.85rem;
@@ -522,9 +733,41 @@ button:disabled {
 .email-header {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: 0.5rem;
   margin-bottom: 0.3rem;
+}
+
+.email-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.btn-delete-email {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  cursor: pointer;
+  padding: 0.15rem 0.35rem;
+  font-size: 0.85rem;
+  line-height: 1;
+  color: #e8eaed;
+  transition: background-color 0.15s, border-color 0.15s, transform 0.1s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-delete-email:hover {
+  background: rgba(234, 67, 53, 0.25);
+  border-color: rgba(234, 67, 53, 0.5);
+  transform: scale(1.08);
+}
+
+.btn-delete-email:active {
+  transform: scale(0.95);
 }
 
 .email-from {

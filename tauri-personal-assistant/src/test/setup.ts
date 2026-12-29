@@ -81,16 +81,73 @@ beforeEach(() => {
         </article>
         <article id="gmail-card" class="app-card">
           <div class="app-card-header">
-            <h2><span>Gmail Top 10 Emails</span></h2>
+            <h2><span>Gmail Emails</span></h2>
             <span id="gmail-badge" class="status-badge stopped">Ready</span>
           </div>
-          <p class="subtitle">Use gmail_oauth_client.json to query and list the top 10 emails from Gmail.</p>
+          <p class="subtitle">Use gmail_oauth_client.json to query and list emails from Gmail.</p>
+          <div class="gmail-controls">
+            <div class="control-row">
+              <label for="select-gmail-label" class="control-label">Label:</label>
+              <select id="select-gmail-label" class="select-gmail-label">
+                <option value="INBOX" selected>Inbox</option>
+                <option value="ALL">All Mail</option>
+                <option value="UNREAD">Unread</option>
+                <option value="STARRED">Starred</option>
+                <option value="SENT">Sent</option>
+                <option value="IMPORTANT">Important</option>
+                <option value="CATEGORY_PROMOTIONS">Promotions</option>
+                <option value="CATEGORY_UPDATES">Updates</option>
+                <option value="CATEGORY_SOCIAL">Social</option>
+                <option value="TRASH">Trash</option>
+              </select>
+            </div>
+            <div class="control-row">
+              <span class="control-label">Count:</span>
+              <div class="radio-options" id="email-count-radios">
+                <label class="radio-label">
+                  <input type="radio" name="email-count-choice" value="10" checked />
+                  <span>10</span>
+                </label>
+                <label class="radio-label">
+                  <input type="radio" name="email-count-choice" value="20" />
+                  <span>20</span>
+                </label>
+                <label class="radio-label">
+                  <input type="radio" name="email-count-choice" value="48" />
+                  <span>48</span>
+                </label>
+                <label class="radio-label">
+                  <input type="radio" name="email-count-choice" value="64" />
+                  <span>64</span>
+                </label>
+                <label class="radio-label">
+                  <input type="radio" name="email-count-choice" value="72" />
+                  <span>72</span>
+                </label>
+                <label class="radio-label">
+                  <input type="radio" name="email-count-choice" value="128" />
+                  <span>128</span>
+                </label>
+              </div>
+            </div>
+          </div>
           <div class="app-actions">
-            <button type="button" id="btn-fetch-emails" class="btn-fetch-emails">Fetch Top 10 Emails</button>
+            <button type="button" id="btn-fetch-emails" class="btn-fetch-emails">Fetch Emails</button>
+            <button type="button" id="btn-test-filters" class="btn-test-filters">Test Filters</button>
+          </div>
+          <div class="filter-test-section">
+            <div class="filter-test-controls">
+              <label for="select-filter-file" class="control-label">Filter XML:</label>
+              <select id="select-filter-file" class="select-filter-file">
+                <option value="mailFiltersFog.xml" selected>mailFiltersFog.xml (Fog City)</option>
+                <option value="mailFiltersRRG.xml">mailFiltersRRG.xml (RRG)</option>
+              </select>
+            </div>
+            <div id="filter-test-summary" class="filter-test-summary" hidden></div>
           </div>
           <div id="gmail-status" class="gmail-status" hidden></div>
           <div id="gmail-emails-container" class="gmail-emails-container">
-            <p id="gmail-empty-state" class="gmail-empty-state">No emails loaded yet. Click "Fetch Top 10 Emails" to retrieve the latest messages.</p>
+            <p id="gmail-empty-state" class="gmail-empty-state">No emails loaded yet. Click "Fetch Emails" to retrieve messages.</p>
             <ul id="gmail-emails-list" class="gmail-emails-list" hidden></ul>
           </div>
         </article>
