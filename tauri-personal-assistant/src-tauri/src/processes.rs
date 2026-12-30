@@ -36,6 +36,13 @@ const GMAIL_FILTER_RRG_XML: &str =
 const GMAIL_FILTER_FOG_XML: &str =
     r"C:\Users\marc\Documents\repos\firebase_pw\tauri-email-filters\mailFiltersFog.xml";
 
+const EMAIL_APP_ROOT: &str =
+    r"C:\Users\marc\Documents\repos\firebase_pw\tauri-email\src-tauri";
+const EMAIL_APP_EXE: &str = "email-app.exe";
+const EMAIL_APP_EXE_FALLBACK: &str = "tauri-email.exe";
+const EMAIL_APP_BUILD_DIR: &str =
+    r"C:\Users\marc\Documents\repos\firebase_pw\tauri-email";
+
 /// Directories a monitored app may be running from. `tauri build` on this
 /// machine writes `target\release`; an explicit `--target` build uses the triple.
 const MONITORED_TARGET_DIRS: [&str; 4] = [
@@ -51,6 +58,7 @@ pub enum AppId {
     DatabaseApi,
     PersonalData,
     GmailFilter,
+    EmailApp,
 }
 
 impl AppId {
@@ -60,6 +68,7 @@ impl AppId {
             AppId::DatabaseApi => "database-api",
             AppId::PersonalData => "personal-data",
             AppId::GmailFilter => "gmail-filter",
+            AppId::EmailApp => "email-app",
         }
     }
 
@@ -69,12 +78,13 @@ impl AppId {
             "database-api" => Some(AppId::DatabaseApi),
             "personal-data" => Some(AppId::PersonalData),
             "gmail-filter" => Some(AppId::GmailFilter),
+            "email-app" => Some(AppId::EmailApp),
             _ => None,
         }
     }
 
     pub fn can_rebuild(self) -> bool {
-        matches!(self, AppId::PersonalData | AppId::GmailFilter)
+        matches!(self, AppId::PersonalData | AppId::GmailFilter | AppId::EmailApp)
     }
 }
 
@@ -103,7 +113,7 @@ struct AppDefinition {
     url: Option<&'static str>,
 }
 
-const APP_DEFINITIONS: [AppDefinition; 4] = [
+const APP_DEFINITIONS: [AppDefinition; 5] = [
     AppDefinition {
         id: AppId::Wiki,
         name: "Wiki",
@@ -124,7 +134,11 @@ const APP_DEFINITIONS: [AppDefinition; 4] = [
         name: "Gmail Filter Editor",
         url: None,
     },
-
+    AppDefinition {
+        id: AppId::EmailApp,
+        name: "Email App Monitor",
+        url: None,
+    },
 ];
 
 struct LogBuffer {
@@ -244,6 +258,24 @@ impl ProcessManager {
                 }
                 self.stop(id)?;
                 thread::sleep(Duration::from_millis(200));
+            } else if id == AppId::EmailApp {
+                #[cfg(windows)]
+                {
+                    use windows_sys::Win32::UI::WindowsAndMessaging::{
+                        FindWindowW, SetForegroundWindow, ShowWindow, SW_RESTORE,
+                    };
+                    let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<_>>();
+                    unsafe {
+                        let window = FindWindowW(std::ptr::null(), wide("Email App").as_ptr());
+                        if !window.is_null() {
+                            ShowWindow(window, SW_RESTORE);
+                            SetForegroundWindow(window);
+                            return Ok(());
+                        }
+                    }
+                }
+                self.stop(id)?;
+                thread::sleep(Duration::from_millis(200));
             } else {
                 return Err(format!("{} is already running", app_name(id)));
             }
@@ -264,6 +296,9 @@ impl ProcessManager {
                 spawn_monitored(PERSONAL_DATA_ROOT, &[PERSONAL_DATA_EXE], logs)?
             ],
             AppId::GmailFilter => spawn_gmail_filter_dual(logs)?,
+            AppId::EmailApp => vec![
+                spawn_monitored(EMAIL_APP_ROOT, &[EMAIL_APP_EXE, EMAIL_APP_EXE_FALLBACK], logs)?
+            ],
         };
 
         self.children
@@ -307,6 +342,7 @@ impl ProcessManager {
         let build_dir = match id {
             AppId::PersonalData => PERSONAL_DATA_BUILD_DIR,
             AppId::GmailFilter => GMAIL_FILTER_BUILD_DIR,
+            AppId::EmailApp => EMAIL_APP_BUILD_DIR,
             AppId::Wiki | AppId::DatabaseApi => unreachable!(),
         };
 
@@ -324,7 +360,12 @@ impl ProcessManager {
                     app_name(id)
                 ));
             }
-            thread::sleep(Duration::from_millis(200));
+            for _ in 0..15 {
+                thread::sleep(Duration::from_millis(200));
+                if !self.is_running(id) {
+                    break;
+                }
+            }
         }
 
         logs.append_stdout(&format!(
@@ -345,9 +386,9 @@ impl ProcessManager {
                     break;
                 }
                 let elapsed = start.elapsed().as_secs();
-                logs_heartbeat.append_stdout(&format!(
-                    "[rebuild] Compiling... ({elapsed}s elapsed)\n"
-                ));
+                let msg = format!("[rebuild] Compiling... ({elapsed}s elapsed)\n");
+                logs_heartbeat.append_stdout(&msg);
+                logs_heartbeat.append_stderr(&msg);
             }
         });
 
@@ -644,7 +685,11 @@ fn detect_external_running(id: AppId) -> bool {
             GMAIL_FILTER_ROOT,
         )
         .is_some(),
-
+        AppId::EmailApp => find_monitored_pid(
+            &[EMAIL_APP_EXE, EMAIL_APP_EXE_FALLBACK],
+            EMAIL_APP_ROOT,
+        )
+        .is_some(),
     }
 }
 
@@ -656,6 +701,10 @@ fn find_all_external_pids(id: AppId) -> Vec<u32> {
         AppId::GmailFilter => find_all_monitored_pids(
             &[GMAIL_FILTER_EXE, GMAIL_FILTER_EXE_FALLBACK],
             GMAIL_FILTER_ROOT,
+        ),
+        AppId::EmailApp => find_all_monitored_pids(
+            &[EMAIL_APP_EXE, EMAIL_APP_EXE_FALLBACK],
+            EMAIL_APP_ROOT,
         ),
     }
 }
@@ -711,6 +760,7 @@ fn monitored_process_matches(
 
 fn is_generic_exe(name: &str) -> bool {
     name.eq_ignore_ascii_case(GMAIL_FILTER_EXE_FALLBACK)
+        || name.eq_ignore_ascii_case(EMAIL_APP_EXE_FALLBACK)
 }
 
 fn normalize_path(path: &str) -> String {

@@ -21,6 +21,7 @@ personal_assistant.db
 *-firebase-adminsdk-*.json
 fogcitymarathoner-*.json
 credentials/
+tauri-email/credentials/
 gmail_*.json
 gmail_oauth_client*.json
 *token*.json

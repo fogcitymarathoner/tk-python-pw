@@ -20,8 +20,23 @@ from typing import Dict, Any, List, Optional
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 CREDENTIALS_DIR = os.path.join(REPO_ROOT, "credentials")
-TOKEN_FILE = os.path.join(CREDENTIALS_DIR, "gmail_token.json")
+EMAIL_CREDENTIALS_DIR = os.path.join(REPO_ROOT, "tauri-email", "credentials")
+
+def get_token_file_path() -> str:
+    env_token = os.getenv("GMAIL_TOKEN_FILE")
+    if env_token:
+        return env_token if os.path.isabs(env_token) else os.path.join(REPO_ROOT, env_token)
+    for candidate in [
+        os.path.join(EMAIL_CREDENTIALS_DIR, "gmail_token.json"),
+        os.path.join(CREDENTIALS_DIR, "gmail_token.json"),
+    ]:
+        if os.path.exists(candidate):
+            return candidate
+    return os.path.join(EMAIL_CREDENTIALS_DIR, "gmail_token.json")
+
+TOKEN_FILE = get_token_file_path()
 GMAIL_CLIENT_FILES = [
+    os.path.join(EMAIL_CREDENTIALS_DIR, "gmail_oauth_client.json"),
     os.path.join(CREDENTIALS_DIR, "gmail_oauth_client.json"),
 ]
 FIREBASE_PROD_FILE = os.path.join(CREDENTIALS_DIR, "fogcitymarathoner-2a35f802a83d.json")

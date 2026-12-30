@@ -36,9 +36,17 @@ const payload: AppStatus = {
   url: "http://localhost:3000",
 };
 
+const emailApp: AppStatus = {
+  id: "email-app",
+  name: "Email App Monitor",
+  running: false,
+  rebuilding: false,
+  canRebuild: true,
+};
+
 const emptyLogs: AppLogs = { stdout: "", stderr: "" };
 
-function createBackend(initial: AppStatus[] = [wiki, personal]) {
+function createBackend(initial: AppStatus[] = [wiki, personal, emailApp]) {
   const apps = new Map(initial.map((app) => [app.id, { ...app }]));
   const logs = new Map<string, AppLogs>(
     initial.map((app) => [app.id, { ...emptyLogs }]),
@@ -500,7 +508,7 @@ describe("mountApp", () => {
     accordion.dispatchEvent(new Event("toggle"));
     await controller.refreshStatus();
     expect((wikiCard.querySelector(".log-accordion") as HTMLDetailsElement).open).toBe(false);
-    expect(document.querySelectorAll(".app-card[data-app-id]")).toHaveLength(2);
+    expect(document.querySelectorAll(".app-card[data-app-id]")).toHaveLength(3);
   });
 
   it("surfaces start, stop, and rebuild errors", async () => {
@@ -697,150 +705,73 @@ describe("mountApp", () => {
     controller.destroy();
   });
 
-  it("fetches and displays top 10 emails from Gmail card", async () => {
+  it("monitors and controls Email App from the Email App Monitor card", async () => {
     const backend = createBackend();
     const { controller } = await mount(backend);
 
-    const fetchBtn = document.querySelector("#btn-fetch-emails") as HTMLButtonElement;
-    expect(document.querySelector("#gmail-empty-state")).toBeVisible();
-    expect(document.querySelector("#gmail-emails-list")).not.toBeVisible();
+    const emailCard = document.querySelector("#gmail-card") as HTMLElement;
+    expect(emailCard).toBeInTheDocument();
+    expect(emailCard.querySelector("h2")).toHaveTextContent("Email App Monitor");
+    expect(emailCard.querySelector(".status-badge")).toHaveTextContent("Stopped");
 
-    fireEvent.click(fetchBtn);
+    const startBtn = emailCard.querySelector(".btn-start") as HTMLButtonElement;
+    const stopBtn = emailCard.querySelector(".btn-stop") as HTMLButtonElement;
+    const rebuildBtn = emailCard.querySelector(".btn-rebuild") as HTMLButtonElement;
+
+    expect(startBtn).not.toBeDisabled();
+    expect(stopBtn).toBeDisabled();
+    expect(rebuildBtn).not.toBeDisabled();
+
+    // Start Email App
+    fireEvent.click(startBtn);
+    await waitFor(() => {
+      expect(backend.invoke).toHaveBeenCalledWith("start_app", { appId: "email-app" });
+      expect(emailCard.querySelector(".status-badge")).toHaveTextContent("Running");
+    });
+    expect(startBtn).toBeDisabled();
+    expect(stopBtn).not.toBeDisabled();
+
+    // Stop Email App
+    fireEvent.click(stopBtn);
+    await waitFor(() => {
+      expect(backend.invoke).toHaveBeenCalledWith("stop_app", { appId: "email-app" });
+      expect(emailCard.querySelector(".status-badge")).toHaveTextContent("Stopped");
+    });
+
+    // Rebuild Email App
+    fireEvent.click(rebuildBtn);
+    await waitFor(() => {
+      expect(backend.invoke).toHaveBeenCalledWith("rebuild_app", { appId: "email-app" });
+    });
+
+    // Test log display
+    backend.logs.set("email-app", { stdout: "Email App started on port 1426\n", stderr: "" });
+    const accordion = emailCard.querySelector(".log-accordion") as HTMLDetailsElement;
+    accordion.open = true;
+    fireEvent(accordion, new Event("toggle"));
 
     await waitFor(() => {
-      expect(backend.invoke).toHaveBeenCalledWith("list_gmail_messages", { limit: 10, label: "INBOX" });
-    });
-    expect(document.querySelector("#gmail-badge")).toHaveTextContent("Fetched");
-    expect(document.querySelector("#gmail-status")).toHaveTextContent("Retrieved 2 email(s) from Gmail (INBOX)");
-    expect(document.querySelector("#gmail-emails-list")).toBeVisible();
-    expect(screen.getByText("Test Email 1")).toBeInTheDocument();
-    expect(screen.getByText("Test Email 2")).toBeInTheDocument();
-    expect(screen.getByText("sender1@example.com")).toBeInTheDocument();
-    expect(screen.getByText("INBOX")).toBeInTheDocument();
-    expect(screen.getByText("UNREAD")).toBeInTheDocument();
-    expect(screen.getByText("CATEGORY_PROMOTIONS")).toBeInTheDocument();
-    expect(screen.getByText("FROM: sender2")).toBeInTheDocument();
-
-    controller.destroy();
-  });
-
-  it("tests emails against email filters from selected XML file", async () => {
-    const backend = createBackend();
-    const { controller } = await mount(backend);
-
-    const fetchBtn = document.querySelector("#btn-fetch-emails") as HTMLButtonElement;
-    fireEvent.click(fetchBtn);
-
-    await waitFor(() => {
-      expect(screen.getByText("Test Email 1")).toBeInTheDocument();
-    });
-
-    const testFiltersBtn = document.querySelector("#btn-test-filters") as HTMLButtonElement;
-    const filterSelect = document.querySelector("#select-filter-file") as HTMLSelectElement;
-    expect(filterSelect.value).toBe("mailFiltersFog.xml");
-
-    fireEvent.click(testFiltersBtn);
-
-    await waitFor(() => {
-      expect(backend.invoke).toHaveBeenCalledWith("get_email_filters", { fileName: "mailFiltersFog.xml" });
-      expect(screen.getByText("🎯 Matched 1 Filter")).toBeInTheDocument();
-    });
-
-    expect(screen.getByText("⚪ No filter matched")).toBeInTheDocument();
-    expect(screen.getByText("Apply label: FROM: sender2")).toBeInTheDocument();
-    expect(screen.getByText("Archive (Skip Inbox)")).toBeInTheDocument();
-    expect(document.querySelector("#filter-test-summary")).toHaveTextContent(
-      "Checked 2 email(s) against 1 filters in mailFiltersFog.xml: 1 matched."
-    );
-
-    // Test with empty filter content
-    backend.invoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "get_email_filters") {
-        return { file: "mailFiltersFog.xml", content: "" };
-      }
-      return {};
-    });
-
-    fireEvent.click(testFiltersBtn);
-    await waitFor(() => {
-      expect(document.querySelector("#filter-test-summary")).toHaveTextContent("No filter rules found in mailFiltersFog.xml.");
-    });
-
-    // Test with error response
-    backend.invoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "get_email_filters") {
-        throw new Error("File read error");
-      }
-      return {};
-    });
-
-    fireEvent.click(testFiltersBtn);
-    await waitFor(() => {
-      expect(document.querySelector("#filter-test-summary")).toHaveTextContent("Error loading filters: Error: File read error");
+      expect(backend.invoke).toHaveBeenCalledWith("get_app_logs", { appId: "email-app" });
+      expect(emailCard.querySelector(".log-stdout")).toHaveTextContent("Email App started on port 1426");
     });
 
     controller.destroy();
   });
 
-  it("handles Gmail auth required with browser openUrl", async () => {
+  it("handles email app start failure gracefully", async () => {
     const backend = createBackend();
-    backend.invoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "list_gmail_messages") {
-        return {
-          success: false,
-          auth_required: true,
-          auth_url: "https://accounts.google.com/o/oauth2/auth?test=1",
-          error: "Auth required",
-        };
-      }
-      if (cmd === "get_all_status") return [wiki];
-      if (cmd === "get_credentials_doc") return { firebase: { exists: true }, gmail: { exists: true } };
-      return {};
-    });
-
-    const { controller } = await mount(backend);
-    const fetchBtn = document.querySelector("#btn-fetch-emails") as HTMLButtonElement;
-    fireEvent.click(fetchBtn);
-
-    await waitFor(() => {
-      expect(document.querySelector("#gmail-badge")).toHaveTextContent("Auth Required");
-    });
-    expect(backend.openUrl).toHaveBeenCalledWith("https://accounts.google.com/o/oauth2/auth?test=1");
-    controller.destroy();
-  });
-
-  it("allows selecting Gmail label from dropdown and email count via radio buttons", async () => {
-    const backend = createBackend();
+    backend.fail.set("start_app", "Failed to launch email-app binary");
     const { controller } = await mount(backend);
 
-    const labelSelect = document.querySelector("#select-gmail-label") as HTMLSelectElement;
-    expect(labelSelect.value).toBe("INBOX");
+    const emailCard = document.querySelector("#gmail-card") as HTMLElement;
+    const startBtn = emailCard.querySelector(".btn-start") as HTMLButtonElement;
 
-    const radios = document.querySelectorAll<HTMLInputElement>('input[name="email-count-choice"]');
-    const radioValues = Array.from(radios).map((r) => r.value);
-    expect(radioValues).toEqual(["10", "20", "48", "64", "72", "128"]);
-
-    const checkedRadio = document.querySelector<HTMLInputElement>('input[name="email-count-choice"]:checked');
-    expect(checkedRadio?.value).toBe("10");
-
-    const fetchBtn = document.querySelector("#btn-fetch-emails") as HTMLButtonElement;
-    expect(fetchBtn.textContent).toBe("Fetch 10 Emails");
-
-    // Select label "STARRED"
-    fireEvent.change(labelSelect, { target: { value: "STARRED" } });
-    expect(labelSelect.value).toBe("STARRED");
-
-    // Select count 48
-    const radio48 = document.querySelector<HTMLInputElement>('input[name="email-count-choice"][value="48"]')!;
-    fireEvent.click(radio48);
-    expect(fetchBtn.textContent).toBe("Fetch 48 Emails");
-
-    fireEvent.click(fetchBtn);
+    fireEvent.click(startBtn);
 
     await waitFor(() => {
-      expect(backend.invoke).toHaveBeenCalledWith("list_gmail_messages", { limit: 48, label: "STARRED" });
+      expect(emailCard.querySelector(".error-msg")).toHaveTextContent("Failed to launch email-app binary");
+      expect(emailCard.querySelector(".error-msg")).toBeVisible();
     });
-    expect(document.querySelector("#gmail-status")).toHaveTextContent("Retrieved 2 email(s) from Gmail (STARRED)");
 
     controller.destroy();
   });
@@ -908,358 +839,41 @@ describe("mountApp", () => {
     controller.destroy();
   });
 
-  it("handles Gmail fetch failure responses and unexpected errors", async () => {
-    const backend = createBackend();
-    backend.invoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "list_gmail_messages") {
-        return {
-          success: false,
-          error: "Quota exceeded",
-        };
-      }
-      if (cmd === "get_all_status") return [wiki];
-      if (cmd === "get_credentials_doc") return { firebase: { exists: true }, gmail: { exists: true } };
-      return {};
-    });
-
-    const { controller } = await mount(backend);
-    const fetchBtn = document.querySelector("#btn-fetch-emails") as HTMLButtonElement;
-    fireEvent.click(fetchBtn);
-
-    await waitFor(() => {
-      expect(document.querySelector("#gmail-badge")).toHaveTextContent("Failed");
-    });
-    expect(document.querySelector("#gmail-status")).toHaveTextContent("Failed to fetch emails: Quota exceeded");
-
-    // Test exception branch
-    backend.invoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "list_gmail_messages") {
-        throw new Error("Network timeout");
-      }
-      if (cmd === "get_all_status") return [wiki];
-      return {};
-    });
-
-    fireEvent.click(fetchBtn);
-    await waitFor(() => {
-      expect(document.querySelector("#gmail-badge")).toHaveTextContent("Error");
-    });
-    expect(document.querySelector("#gmail-status")).toHaveTextContent("Error fetching emails: Error: Network timeout");
-
-    controller.destroy();
-  });
-
-  it("renders a garbage button on each email preview that deletes without verification", async () => {
-    const backend = createBackend();
+  it("handles email app stop failure gracefully", async () => {
+    const backend = createBackend([
+      wiki,
+      personal,
+      { ...emailApp, running: true },
+    ]);
+    backend.fail.set("stop_app", "Process kill denied");
     const { controller } = await mount(backend);
 
-    const fetchBtn = document.querySelector("#btn-fetch-emails") as HTMLButtonElement;
-    fireEvent.click(fetchBtn);
+    const emailCard = document.querySelector("#gmail-card") as HTMLElement;
+    const stopBtn = emailCard.querySelector(".btn-stop") as HTMLButtonElement;
+
+    fireEvent.click(stopBtn);
 
     await waitFor(() => {
-      expect(document.querySelector("#gmail-emails-list")).toBeVisible();
-    });
-
-    const emailItems = document.querySelectorAll<HTMLElement>(".email-item");
-    expect(emailItems).toHaveLength(2);
-
-    const deleteButtons = document.querySelectorAll<HTMLButtonElement>(".btn-delete-email");
-    expect(deleteButtons).toHaveLength(2);
-    expect(deleteButtons[0]).toHaveTextContent("🗑️");
-    expect(deleteButtons[0]).toHaveAttribute("aria-label", "Delete email");
-    expect(deleteButtons[0]).toHaveAttribute("title", "Delete email");
-
-    // Spy on window.confirm to verify deletion happens WITHOUT verification prompt
-    const confirmSpy = jest.spyOn(window, "confirm").mockImplementation(() => false);
-
-    // Click the garbage button on the first email
-    fireEvent.click(deleteButtons[0]);
-
-    // Verify confirm was NEVER called
-    expect(confirmSpy).not.toHaveBeenCalled();
-    confirmSpy.mockRestore();
-
-    await waitFor(() => {
-      expect(backend.invoke).toHaveBeenCalledWith("delete_gmail_message", { id: "msg1" });
-      expect(screen.queryByText("Test Email 1")).not.toBeInTheDocument();
-    });
-    expect(screen.getByText("Test Email 2")).toBeInTheDocument();
-    expect(document.querySelector("#gmail-status")).toHaveTextContent("Email moved to trash. 1 email(s) remaining.");
-
-    // Delete the second email via garbage button
-    const secondDeleteBtn = document.querySelector<HTMLButtonElement>(".btn-delete-email")!;
-    fireEvent.click(secondDeleteBtn);
-
-    await waitFor(() => {
-      expect(backend.invoke).toHaveBeenCalledWith("delete_gmail_message", { id: "msg2" });
-      expect(screen.queryByText("Test Email 2")).not.toBeInTheDocument();
-      expect(document.querySelector("#gmail-empty-state")).toBeVisible();
-    });
-    expect(document.querySelector("#gmail-emails-list")).not.toBeVisible();
-    expect(document.querySelector("#gmail-status")).toHaveTextContent("No emails remaining.");
-
-    controller.destroy();
-  });
-
-  it("handles backend error gracefully when deleting an email without verification", async () => {
-    const backend = createBackend();
-    backend.invoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "list_gmail_messages") {
-        return {
-          success: true,
-          count: 1,
-          emails: [
-            {
-              id: "msg_err",
-              subject: "Error Case Email",
-              from: "err@example.com",
-              date: "Tue, 22 Dec 2026 12:00:00 GMT",
-              snippet: "Snippet err",
-            },
-          ],
-        };
-      }
-      if (cmd === "delete_gmail_message") {
-        throw new Error("Failed to delete message on backend");
-      }
-      if (cmd === "get_all_status") return [wiki];
-      if (cmd === "get_credentials_doc") return { firebase: { exists: true }, gmail: { exists: true } };
-      return {};
-    });
-
-    const { controller } = await mount(backend);
-    const fetchBtn = document.querySelector("#btn-fetch-emails") as HTMLButtonElement;
-    fireEvent.click(fetchBtn);
-
-    await waitFor(() => {
-      expect(screen.getByText("Error Case Email")).toBeInTheDocument();
-    });
-
-    const deleteBtn = document.querySelector<HTMLButtonElement>(".btn-delete-email")!;
-    // Click delete - when backend throws, item remains and error is shown
-    fireEvent.click(deleteBtn);
-
-    await waitFor(() => {
-      expect(document.querySelector("#gmail-status")).toHaveTextContent("Error trashing email: Error: Failed to delete message on backend");
-    });
-    expect(screen.getByText("Error Case Email")).toBeInTheDocument();
-    expect(deleteBtn.textContent).toBe("🗑️");
-    expect(deleteBtn.disabled).toBe(false);
-
-    // Call deleteGmailEmail directly when target does not exist
-    const res = await controller.deleteGmailEmail("non_existent_id");
-    expect(res).toBeNull();
-
-    controller.destroy();
-  });
-
-  it("handles auth_required response and failed response during email deletion", async () => {
-    const backend = createBackend();
-    backend.invoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "list_gmail_messages") {
-        return {
-          success: true,
-          count: 1,
-          emails: [
-            {
-              id: "msg_auth",
-              subject: "Auth Case Email",
-              from: "auth@example.com",
-              date: "Tue, 22 Dec 2026 12:00:00 GMT",
-              snippet: "Snippet auth",
-            },
-          ],
-        };
-      }
-      if (cmd === "delete_gmail_message") {
-        return {
-          success: false,
-          auth_required: true,
-          auth_url: "https://accounts.google.com/o/oauth2/auth?test=auth",
-          error: "Gmail modify authorization required",
-        };
-      }
-      if (cmd === "get_all_status") return [wiki];
-      if (cmd === "get_credentials_doc") return { firebase: { exists: true }, gmail: { exists: true } };
-      return {};
-    });
-
-    const { controller } = await mount(backend);
-    const fetchBtn = document.querySelector("#btn-fetch-emails") as HTMLButtonElement;
-    fireEvent.click(fetchBtn);
-
-    await waitFor(() => {
-      expect(screen.getByText("Auth Case Email")).toBeInTheDocument();
-    });
-
-    const deleteBtn = document.querySelector<HTMLButtonElement>(".btn-delete-email")!;
-    fireEvent.click(deleteBtn);
-
-    await waitFor(() => {
-      expect(document.querySelector("#gmail-badge")).toHaveTextContent("Auth Required");
-    });
-    expect(document.querySelector("#gmail-status")).toHaveTextContent("Gmail modify authorization required to trash emails");
-    expect(backend.openUrl).toHaveBeenCalledWith("https://accounts.google.com/o/oauth2/auth?test=auth");
-    expect(screen.getByText("Auth Case Email")).toBeInTheDocument();
-
-    // Now test a generic failed response (without auth_required)
-    backend.invoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "delete_gmail_message") {
-        return {
-          success: false,
-          error: "Rate limit exceeded",
-        };
-      }
-      return {};
-    });
-
-    fireEvent.click(deleteBtn);
-    await waitFor(() => {
-      expect(document.querySelector("#gmail-status")).toHaveTextContent("Failed to trash email: Rate limit exceeded");
-    });
-    expect(screen.getByText("Auth Case Email")).toBeInTheDocument();
-
-    controller.destroy();
-  });
-
-  it("handles various label badges and fetch errors in fetchGmailEmails", async () => {
-    const backend = createBackend();
-    backend.invoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "list_gmail_messages") {
-        return {
-          success: true,
-          emails: [
-            {
-              id: "msg_labels",
-              subject: "Multi Label Email",
-              from: "multi@example.com",
-              date: "Wed, 23 Dec 2026 10:00:00 GMT",
-              snippet: "Snippet multi",
-              labels: ["IMPORTANT", "TRASH", "SPAM", "custom@domain.com", "Label_news", "UNKNOWN"],
-            },
-          ],
-        };
-      }
-      if (cmd === "get_all_status") return [wiki];
-      if (cmd === "get_credentials_doc") return { firebase: { exists: true }, gmail: { exists: true } };
-      return {};
-    });
-
-    const { controller } = await mount(backend);
-
-    // Remove label select and count radio to test fallbacks ("INBOX" and 10)
-    document.querySelector("#select-gmail-label")?.remove();
-    document.querySelectorAll('input[name="email-count-choice"]').forEach((el) => el.remove());
-
-    await controller.fetchGmailEmails();
-
-    await waitFor(() => {
-      expect(screen.getByText("Multi Label Email")).toBeInTheDocument();
-    });
-
-    expect(screen.getByText("IMPORTANT")).toHaveClass("label-important");
-    expect(screen.getByText("TRASH")).toHaveClass("label-trash");
-    expect(screen.getByText("SPAM")).toHaveClass("label-trash");
-    expect(screen.getByText("custom@domain.com")).toHaveClass("label-custom");
-    expect(screen.getByText("Label_news")).toHaveClass("label-custom");
-    expect(screen.getByText("UNKNOWN")).toHaveClass("label-default");
-
-    // Test auth_required without auth_url
-    backend.invoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "list_gmail_messages") {
-        return { success: false, auth_required: true };
-      }
-      return {};
-    });
-
-    const fetchBtn = document.querySelector("#btn-fetch-emails") as HTMLButtonElement;
-    fireEvent.click(fetchBtn);
-    await waitFor(() => {
-      expect(document.querySelector("#gmail-badge")).toHaveTextContent("Auth Required");
-    });
-
-    // Test failure without error string
-    backend.invoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "list_gmail_messages") {
-        return { success: false };
-      }
-      return {};
-    });
-    fireEvent.click(fetchBtn);
-    await waitFor(() => {
-      expect(document.querySelector("#gmail-status")).toHaveTextContent("Failed to fetch emails: Unknown error");
-    });
-
-    // Test invoke error (exception thrown)
-    backend.invoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "list_gmail_messages") {
-        throw new Error("Network timeout");
-      }
-      return {};
-    });
-    fireEvent.click(fetchBtn);
-    await waitFor(() => {
-      expect(document.querySelector("#gmail-badge")).toHaveTextContent("Error");
-      expect(document.querySelector("#gmail-status")).toHaveTextContent("Error fetching emails: Error: Network timeout");
+      expect(emailCard.querySelector(".error-msg")).toHaveTextContent("Process kill denied");
+      expect(emailCard.querySelector(".error-msg")).toBeVisible();
     });
 
     controller.destroy();
   });
 
-  it("handles all branches of testEmailFilters and radio updates", async () => {
+  it("handles email app rebuild failure gracefully", async () => {
     const backend = createBackend();
-    backend.invoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "list_gmail_messages") {
-        return {
-          success: true,
-          emails: [
-            { id: "m1", subject: "S1", from: "test1@example.com", date: "Now", snippet: "Snip1" },
-            { id: "m2", subject: "S2", from: "test2@example.com", date: "Now", snippet: "Snip2" },
-          ],
-        };
-      }
-      if (cmd === "get_email_filters") {
-        return {
-          file: "customFilters.xml",
-          content: `<?xml version='1.0' encoding='UTF-8'?>
-<feed xmlns='http://www.w3.org/2005/Atom' xmlns:apps='http://schemas.google.com/apps/2006'>
-  <entry>
-    <id>tag:1</id>
-    <title>Match 1</title>
-    <apps:property name='from' value='test1@example.com' />
-  </entry>
-</feed>`,
-        };
-      }
-      if (cmd === "get_all_status") return [wiki];
-      if (cmd === "get_credentials_doc") return { firebase: { exists: true }, gmail: { exists: true } };
-      return {};
-    });
-
+    backend.fail.set("rebuild_app", "Cargo build error");
     const { controller } = await mount(backend);
-    await controller.fetchGmailEmails();
 
-    // Remove container from second email item to test container null check
-    const items = document.querySelectorAll(".email-item");
-    items[1].querySelector(".email-filter-match-container")?.remove();
-    // Delete snippet and to dataset on first item to test dataset fallbacks
-    delete (items[0] as HTMLElement).dataset.snippet;
-    delete (items[0] as HTMLElement).dataset.to;
+    const emailCard = document.querySelector("#gmail-card") as HTMLElement;
+    const rebuildBtn = emailCard.querySelector(".btn-rebuild") as HTMLButtonElement;
 
-    // Call testEmailFilters directly with overrideFile
-    await controller.testEmailFilters("customFilters.xml");
+    fireEvent.click(rebuildBtn);
 
     await waitFor(() => {
-      expect(backend.invoke).toHaveBeenCalledWith("get_email_filters", { fileName: "customFilters.xml" });
-      expect(screen.getByText("🎯 Matched 1 Filter")).toBeInTheDocument();
-    });
-
-    // Test clicking the filter test button directly when fileSelect is removed
-    document.querySelector("#select-filter-file")?.remove();
-    const testFiltersBtn = document.querySelector("#btn-test-filters") as HTMLButtonElement;
-    fireEvent.click(testFiltersBtn);
-    await waitFor(() => {
-      expect(backend.invoke).toHaveBeenCalledWith("get_email_filters", { fileName: "mailFiltersFog.xml" });
+      expect(emailCard.querySelector(".error-msg")).toHaveTextContent("Cargo build error");
+      expect(emailCard.querySelector(".error-msg")).toBeVisible();
     });
 
     controller.destroy();
@@ -1316,58 +930,6 @@ describe("mountApp", () => {
     controller.destroy();
   });
 
-  it("handles edge cases in deleteGmailEmail without deleteBtn or status elements", async () => {
-    const backend = createBackend();
-    backend.invoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "list_gmail_messages") {
-        return {
-          success: true,
-          emails: [{ id: "edge_del", subject: "Edge Subject", from: "edge@example.com", date: "Now", snippet: "Snip" }],
-        };
-      }
-      if (cmd === "delete_gmail_message") {
-        return { success: false, auth_required: true }; // auth_url omitted
-      }
-      if (cmd === "get_all_status") return [wiki];
-      if (cmd === "get_credentials_doc") return { firebase: { exists: true }, gmail: { exists: true } };
-      return {};
-    });
-
-    const { controller } = await mount(backend);
-    await controller.fetchGmailEmails();
-
-    const targetEl = document.querySelector<HTMLElement>('[data-email-id="edge_del"]')!;
-    targetEl.querySelector(".btn-delete-email")?.remove();
-    document.querySelector("#gmail-status")?.remove();
-    document.querySelector("#gmail-badge")?.remove();
-
-    const res = await controller.deleteGmailEmail("edge_del", targetEl);
-    expect(res).toEqual({ success: false, auth_required: true });
-
-    // Test delete response without error field while statusEl is present
-    const statusEl = document.createElement("div");
-    statusEl.id = "gmail-status";
-    document.querySelector("#gmail-card")?.appendChild(statusEl);
-
-    backend.invoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "delete_gmail_message") return { success: false };
-      return {};
-    });
-    const resFail = await controller.deleteGmailEmail("edge_del", targetEl);
-    expect(resFail).toEqual({ success: false });
-    expect(statusEl).toHaveTextContent("Failed to trash email: Unknown error");
-
-    // Test delete exception when deleteBtn is absent
-    backend.invoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "delete_gmail_message") throw new Error("Kaboom");
-      return {};
-    });
-    const resErr = await controller.deleteGmailEmail("edge_del", targetEl);
-    expect(resErr).toBeNull();
-
-    controller.destroy();
-  });
-
   it("handles updateLogs scroll branch and missing app cards in status refresh", async () => {
     const backend = createBackend();
     backend.invoke.mockImplementation(async (cmd: string) => {
@@ -1413,10 +975,7 @@ describe("mountApp", () => {
     });
     await controller.loadCredentialsDoc();
     await controller.testCredentials();
-    await controller.fetchGmailEmails();
-    await controller.deleteGmailEmail("msg1");
-    await controller.testEmailFilters();
-    expect(backend.invoke).toHaveBeenCalledTimes(2);
+    expect(backend.invoke).toHaveBeenCalledTimes(1);
     controller.destroy();
   });
 });

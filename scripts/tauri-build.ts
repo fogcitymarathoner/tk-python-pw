@@ -27,6 +27,7 @@ class TauriBuilder {
     this.projects = [
       { name: 'tauri', path: join(basePath, 'tauri') },
       { name: 'tauri-email-filters', path: join(basePath, 'tauri-email-filters') },
+      { name: 'tauri-email', path: join(basePath, 'tauri-email') },
       { name: 'tauri-personal-assistant', path: join(basePath, 'tauri-personal-assistant') }
     ];
     this.startTime = Date.now();

@@ -122,7 +122,7 @@
               <div class="credentials-details" id="gmail-cred-details">
                 <div class="cred-row">
                   <span class="cred-label">Client File:</span>
-                  <span class="cred-val" id="gmail-cred-file">credentials/gmail_oauth_client.json</span>
+                  <span class="cred-val" id="gmail-cred-file">tauri-email/credentials/gmail_oauth_client.json</span>
                 </div>
                 <div class="cred-row">
                   <span class="cred-label">Client ID:</span>
@@ -156,85 +156,50 @@
           </div>
         </article>
 
-        <article id="gmail-card" class="app-card">
+        <article id="gmail-card" class="app-card email-monitor-card" data-app-id="email-app">
           <div class="app-card-header">
             <h2>
-              <span>Gmail Emails</span>
+              <span>Email App Monitor</span>
             </h2>
-            <span id="gmail-badge" class="status-badge stopped">Ready</span>
+            <span id="gmail-badge" class="status-badge stopped">Stopped</span>
           </div>
-          <p class="subtitle">Use <code>gmail_oauth_client.json</code> to query and list emails from Gmail.</p>
+          <p class="subtitle">Monitor status, launch, and rebuild the standalone Tauri Email application.</p>
+          <p class="app-link"></p>
 
-          <div class="gmail-controls">
-            <div class="control-row">
-              <label for="select-gmail-label" class="control-label">Label:</label>
-              <select id="select-gmail-label" class="select-gmail-label">
-                <option value="INBOX" selected>Inbox</option>
-                <option value="ALL">All Mail</option>
-                <option value="UNREAD">Unread</option>
-                <option value="STARRED">Starred</option>
-                <option value="SENT">Sent</option>
-                <option value="IMPORTANT">Important</option>
-                <option value="CATEGORY_PROMOTIONS">Promotions</option>
-                <option value="CATEGORY_UPDATES">Updates</option>
-                <option value="CATEGORY_SOCIAL">Social</option>
-                <option value="TRASH">Trash</option>
-              </select>
+          <div class="monitor-details">
+            <div class="cred-row">
+              <span class="cred-label">App Directory:</span>
+              <span class="cred-val">tauri-email</span>
             </div>
-
-            <div class="control-row">
-              <span class="control-label">Count:</span>
-              <div class="radio-options" id="email-count-radios">
-                <label class="radio-label">
-                  <input type="radio" name="email-count-choice" value="10" checked />
-                  <span>10</span>
-                </label>
-                <label class="radio-label">
-                  <input type="radio" name="email-count-choice" value="20" />
-                  <span>20</span>
-                </label>
-                <label class="radio-label">
-                  <input type="radio" name="email-count-choice" value="48" />
-                  <span>48</span>
-                </label>
-                <label class="radio-label">
-                  <input type="radio" name="email-count-choice" value="64" />
-                  <span>64</span>
-                </label>
-                <label class="radio-label">
-                  <input type="radio" name="email-count-choice" value="72" />
-                  <span>72</span>
-                </label>
-                <label class="radio-label">
-                  <input type="radio" name="email-count-choice" value="128" />
-                  <span>128</span>
-                </label>
-              </div>
+            <div class="cred-row">
+              <span class="cred-label">Executable:</span>
+              <span class="cred-val">email-app.exe</span>
+            </div>
+            <div class="cred-row">
+              <span class="cred-label">Credentials:</span>
+              <span class="cred-val" id="email-cred-path">tauri-email/credentials/gmail_oauth_client.json</span>
             </div>
           </div>
 
           <div class="app-actions">
-            <button type="button" id="btn-fetch-emails" class="btn-fetch-emails">Fetch Emails</button>
-            <button type="button" id="btn-test-filters" class="btn-test-filters" title="Test loaded emails against Gmail filters">Test Filters</button>
+            <button type="button" class="btn-start" id="btn-email-start">Start</button>
+            <button type="button" class="btn-stop" id="btn-email-stop" disabled>Stop</button>
+            <button type="button" class="btn-rebuild" id="btn-email-rebuild">Rebuild</button>
           </div>
-
-          <div class="filter-test-section">
-            <div class="filter-test-controls">
-              <label for="select-filter-file" class="control-label">Filter XML:</label>
-              <select id="select-filter-file" class="select-filter-file">
-                <option value="mailFiltersFog.xml" selected>mailFiltersFog.xml (Fog City)</option>
-                <option value="mailFiltersRRG.xml">mailFiltersRRG.xml (RRG)</option>
-              </select>
+          <p class="error-msg" hidden></p>
+          <details class="log-accordion" id="email-monitor-logs">
+            <summary>Logs</summary>
+            <div class="log-panels">
+              <div class="log-panel">
+                <div class="log-panel-header">stdout</div>
+                <pre class="log-stdout" id="email-log-stdout">(empty)</pre>
+              </div>
+              <div class="log-panel">
+                <div class="log-panel-header">stderr</div>
+                <pre class="log-stderr" id="email-log-stderr">(empty)</pre>
+              </div>
             </div>
-            <div id="filter-test-summary" class="filter-test-summary" hidden></div>
-          </div>
-
-          <div id="gmail-status" class="gmail-status" hidden></div>
-
-          <div id="gmail-emails-container" class="gmail-emails-container">
-            <p id="gmail-empty-state" class="gmail-empty-state">No emails loaded yet. Click "Fetch Emails" to retrieve messages.</p>
-            <ul id="gmail-emails-list" class="gmail-emails-list" hidden></ul>
-          </div>
+          </details>
         </article>
       </section>
     </main>
